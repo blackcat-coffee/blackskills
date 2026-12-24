@@ -2,7 +2,7 @@
 name: skill-builder
 description: Creates a new agent skill by interviewing the user, then writing its spec, test scenarios and SKILL.md and opening a PR. Use when the user wants a new skill, or to carry on with an unfinished one.
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
 ---
 
 # Skill builder
@@ -37,8 +37,10 @@ Read [writing rules](references/mattpocock/writing-for-agents.md) and [skill mec
 2. Write `specs/<name>/spec.md`: the goal, the decisions from the interview with their reasons, and which of them are guesses.
 3. Write `specs/<name>/scenarios.md`: two or three scenarios, each with a starting situation, the request and what must be true afterwards. Take one from the interview's occasion and one from a "what if".
 4. Write the skill from [the template](references/template.md) as `SKILL.md` in the repo's skills folder (`categories/<category>/skills/<name>/`, otherwise `skills/<name>/`). The spec and scenarios stay outside that folder, so they are not installed with it.
-5. If the Built skill creates issues from an existing issue: copy [sub-issues.md](references/mattpocock/sub-issues.md) and [its licence](references/mattpocock/LICENSE) into the Built skill's `references/mattpocock/`, and point its Do step at them.
-6. Add whatever else the repo needs for a new skill, as its instructions describe: a list of skills, a category's manifest, a plugin version.
+5. Move into a script in the skill's `scripts/` folder each part that needs no judgement, such as collecting, sorting or checking, and have the skill say when to run it.
+6. Read `SKILL.md` line by line and delete every line the agent would follow without being told.
+7. If the Built skill creates issues from an existing issue: copy [sub-issues.md](references/mattpocock/sub-issues.md) and [its licence](references/mattpocock/LICENSE) into the Built skill's `references/mattpocock/`, and point its Do step at them.
+8. Add whatever else the repo needs for a new skill, as its instructions describe: a list of skills, a category's manifest, a plugin version.
 
 Done when: spec, scenarios and skill exist in the worktree, and every decision in the spec shows in the skill.
 

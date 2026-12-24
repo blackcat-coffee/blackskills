@@ -24,6 +24,7 @@ Create a skill through an interview, with a spec and test scenarios that stay in
 - Text is sent in pieces of 6000 characters, because a local model with a small context window cuts off more without saying so.
 - Claude Code and OpenCode are covered. Copilot is not: it could not be tried (monthly limit reached).
 - Counting stops after 90 seconds or the first failure, so it cannot outlast an agent's shell timeout. `@` is rewritten before sending, because Claude Code would otherwise read and send the file it names.
+- A Built skill is lean: work that needs no judgement goes in a script, which runs without the model reading or redoing it, and lines that change nothing the agent does are deleted. The scenarios show whether something needed was cut.
 
 ## Not yet covered
 
