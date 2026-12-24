@@ -19,7 +19,7 @@ First look for an unfinished build: `specs/*/draft.md` in this folder and in eve
 
 The Built skill belongs in the repo you were started in, not the one this skill was installed from, unless the user names another. Gather without asking: that repo's instructions and glossary, where it keeps skills, the existing skill names and categories, and whether a skill already does this task.
 
-If the request changes an existing skill, read [the update rules](references/update.md) now: they change what some steps do.
+If the request, or the draft found, changes an existing skill, read [the update rules](references/update.md) now: they change what some steps do.
 
 Done when: an unfinished build for this request is found or ruled out, and you know where the Built skill is or would go and which names are taken.
 

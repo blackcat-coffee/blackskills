@@ -4,33 +4,34 @@ Only the change is new work: what it does not touch stays as it is. Each step of
 
 ## Look
 
-- A Built skill has `specs/<name>/spec.md`. Read it, the scenarios and the whole skill folder, plus the skill's `git log`. For a skill without a spec, say so and ask whether to go on; if so, write its spec and scenarios from the skill as it stands, with reasons marked unknown.
+- A Built skill has `specs/<name>/spec.md`. A skill without one was not made with the Builder: say so and stop.
+- Read the spec, the scenarios, the whole skill folder and its `git log`.
 - Hand edits are wherever the skill and the spec disagree. The skill is right: keep what it says, and bring the spec and scenarios into step with it.
-- Look for uncommitted or untracked work in the skill's and its spec's folders: `git status`. A new worktree would leave it behind, so ask whether it comes along (recommended). If so, copy it into the worktree, leave the original in place, and say in the report that it has to be cleared there before the merge is pulled.
+- Look for uncommitted or untracked work in the skill's and its spec's folders with `git status`. A new worktree leaves it behind.
 
 ## Clarify
 
-- The occasion is the one that prompted the change: what the skill did, and what was wanted instead.
-- Ask only about decision points the change adds or alters. What the spec records is settled, unless the change contradicts it.
+- If there is uncommitted work, ask in the first round whether it comes along (recommended). Once the worktree exists, copy it there, leave the original in place, and say in the report that it has to be cleared there before the merge is pulled.
+- The interview's occasion is the one that prompted the change: what the skill did, and what was wanted instead. Its account, timeline, probes and gaps cover only what the change adds or alters. What the spec records is settled, unless the change contradicts it, and so are the name, category and who may start the skill.
 - A change that would undo a hand edit is the user's decision: show the edit and ask.
-- The draft says it is an update. If the branch `skill/<name>` exists, take a free name.
+- The draft says it is an update, records the answer about uncommitted work, and fills in only the parts of the template that change. The name is known, so nothing is renamed. If the branch or worktree name is taken, pick a free one.
 - The summary to confirm covers the change only: what the skill does now, and what it will do.
 
 ## Do
 
-In this order:
+These replace the numbered list, apart from working in the worktree:
 
-1. Change the scenarios: add or alter those the change needs. Write them first where the skill has none.
+1. Change the scenarios: add, alter or remove what the change needs. Where the skill has none, first write them for what it does now.
 2. Run every scenario on the unchanged skill, as step 4 runs them, and record each result in the draft under Progress. These are the "before" results; a scenario for new behaviour is expected to fail here.
-3. Change the spec in place: a replaced decision is removed, and hand edits found in Look are recorded as decisions.
+3. Change the spec in place: a replaced decision is removed, and hand edits are recorded as decisions.
 4. Edit the existing skill files, only where the change needs it. The template is not applied again, and the line-by-line pruning covers only the lines you add.
 5. Raise `metadata.version`: the last number for a fix, the middle one for new behaviour, the first where users of the skill must do something differently.
-
-Scripts, sub-issues and whatever else the repo needs apply where the change calls for them.
+6. Where the change calls for them, apply the list's items on scripts, sub-issues and whatever else the repo needs.
 
 Done when: spec, scenarios and skill agree, the version is raised, and every scenario has a "before" result.
 
 ## Check and Report
 
+- A review finding against a hand edit is put to the user in the report, and the lines stay as they are.
 - Run every scenario again: these are the "after" results. Fix what the change broke. One that failed before for a reason the change does not touch is reported, not fixed.
 - The report and the PR's Evidence show each scenario's before and after.
