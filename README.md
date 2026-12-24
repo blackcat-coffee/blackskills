@@ -6,7 +6,7 @@ A library of [Agent Skills](https://agentskills.io), grouped into categories. Ea
 |---|---|---|
 | `ai` | `black-ai` | `blackskills-hello` (placeholder that proves the install works) |
 
-Use **one** of the two routes below for a category, not both.
+Per agent, use **one** route for a category: a plugin install or the link, not both.
 
 ## Install as a Claude Code plugin
 
@@ -16,6 +16,15 @@ claude plugin install black-ai@blackskills
 ```
 
 Skills run as `black-<category>:<name>`, for example `/black-ai:blackskills-hello`.
+
+## Install as a GitHub Copilot CLI plugin
+
+```sh
+copilot plugin marketplace add blackcat-coffee/blackskills
+copilot plugin install black-ai@blackskills
+```
+
+Copilot lists the skills without the prefix.
 
 ## Link for any agent, with live editing
 
