@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import subprocess
@@ -53,6 +54,8 @@ class LibraryTest(unittest.TestCase):
         self.home = self.root / "home"
         self.home.mkdir()
         shutil.copytree(SCRIPTS, self.repo / "scripts")
+        self.bin = self.root / "bin"
+        self.bin.mkdir()
 
     def add_skill(self, category, name, front_name=None, front=None, body=BODY):
         folder = self.repo / "categories" / category / "skills" / name
@@ -62,10 +65,15 @@ class LibraryTest(unittest.TestCase):
         (folder / "SKILL.md").write_text(f"---\n{front}\n---\n\n{body}")
         return folder
 
-    def run_script(self, script, *args):
+    def environment(self):
+        """Outside any agent session, so that no test calls a real agent."""
+        keep = {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "OPENCODE")}
+        return {**keep, "HOME": str(self.home), "PATH": f"{self.bin}{os.pathsep}{keep['PATH']}"}
+
+    def run_script(self, script, *args, env={}):
         return subprocess.run(
             [sys.executable, str(self.repo / "scripts" / script), *args],
-            env={**os.environ, "HOME": str(self.home)},
+            env={**self.environment(), **env},
             capture_output=True,
             text=True,
         )
@@ -350,25 +358,117 @@ class CheckTest(LibraryTest):
         self.assert_fails("latin.md", "no.md")
 
 
+# Stand-ins for the agents. One word is one token, on top of 500 for the agent itself.
+FAKE = """#!{python}
+import json, os, sys
+text = sys.stdin.read()
+with open({log!r}, "a") as log:
+    deny = open("opencode.json").read() if os.path.exists("opencode.json") else ""
+    log.write(json.dumps({{"args": sys.argv[1:], "stdin": text, "config": deny}}) + "\\n")
+tokens = 500 + len(text.split())
+{reply}
+"""
+REPLIES = {
+    "claude": 'print(json.dumps({"is_error": False, "usage": {"input_tokens": 2,'
+    ' "cache_creation_input_tokens": tokens - 2, "cache_read_input_tokens": 0}}))',
+    "opencode": 'print(json.dumps({"type": "step_finish", "part": {"tokens":'
+    ' {"input": 1, "cache": {"read": tokens - 1, "write": 0}}}}))',
+}
+
+
 class SizeTest(LibraryTest):
+    def setUp(self):
+        super().setUp()
+        self.log = self.root / "calls"
+        for agent, reply in REPLIES.items():
+            self.fake(agent, reply)
+
+    def fake(self, agent, reply):
+        path = self.bin / agent
+        path.write_text(FAKE.format(python=sys.executable, log=str(self.log), reply=reply))
+        path.chmod(0o755)
+
+    def calls(self):
+        return [json.loads(line) for line in self.log.read_text().splitlines()] if self.log.exists() else []
+
     def add_sized(self):
-        # 40, 400 and 80 characters: 10, 100 and 20 tokens.
+        # A description of 3 words, a main file of 100 and extra files of 20.
         folder = self.add_skill("ai", "alpha")
-        front = f'name: alpha\ndescription: {"d" * 40}\nmetadata:\n  version: "1.0.0"'
+        front = 'name: alpha\ndescription: one two three\nmetadata:\n  version: "1.0.0"'
         text = f"---\n{front}\n---\n\n{BODY}"
-        text += "x" * (399 - len(text)) + "\n"
-        (folder / "SKILL.md").write_text(text)
+        (folder / "SKILL.md").write_text(text + "x\n" * (100 - len(text.split())))
         (folder / "references").mkdir()
-        (folder / "references/more.md").write_text("y" * 80)
+        (folder / "references/more.md").write_text("y " * 20)
         return folder
 
-    def test_reports_description_main_file_and_extra_files(self):
+    def report(self, *args, **env):
+        result = self.run_script("check.py", *args, env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout
+
+    def test_claude_code_counts_description_main_file_and_extra_files(self):
         self.add_sized()
 
-        result = self.run_script("check.py")
+        out = self.report(CLAUDECODE="1")
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("ai/alpha: description 10, main file 100, extra files 20", result.stdout)
+        self.assertIn("counted by Claude Code", out)
+        self.assertIn("ai/alpha: description 3, main file 100, extra files 20\n", out)
+
+    def test_opencode_counts_in_its_own_session(self):
+        self.add_sized()
+
+        out = self.report(OPENCODE="1")
+
+        self.assertIn("counted by OpenCode", out)
+        self.assertIn("ai/alpha: description 3, main file 100, extra files 20\n", out)
+
+    def test_the_agent_can_be_named(self):
+        self.add_sized()
+
+        self.assertIn("counted by OpenCode", self.report("--count", "opencode"))
+
+    def test_the_agent_cannot_act_on_the_text_it_counts(self):
+        self.add_sized()
+
+        self.report(CLAUDECODE="1")
+        claude = self.calls()[0]["args"]
+        self.log.unlink()
+        self.report(OPENCODE="1")
+
+        self.assertEqual(claude[claude.index("--tools") + 1], "")
+        self.assertIn("--strict-mcp-config", claude)
+        for call in self.calls():
+            self.assertEqual(json.loads(call["config"]), {"permission": {"*": "deny"}})
+
+    def test_counts_a_large_file_in_pieces_a_small_model_can_hold(self):
+        folder = self.add_sized()
+        (folder / "references/more.md").write_text("word\n" * 5000)
+
+        out = self.report(OPENCODE="1")
+
+        self.assertIn("extra files 5000\n", out)
+        self.assertLess(max(len(call["stdin"]) for call in self.calls()), 7000)
+
+    def test_counts_nothing_outside_an_agent_session(self):
+        self.add_sized()
+
+        out = self.report()
+
+        self.assertIn("Token size: not counted", out)
+        self.assertEqual(self.calls(), [])
+
+    def test_never_fails_when_the_agent_does(self):
+        self.add_sized()
+        self.fake("claude", "sys.exit(1)")
+
+        self.assertIn("Token size: not counted, Claude Code did not answer", self.report(CLAUDECODE="1"))
+
+    def test_never_fails_when_the_agent_is_not_installed(self):
+        self.add_sized()
+
+        out = self.report("--count", "claude", PATH=str(self.root))
+
+        self.assertIn("did not answer", out)
 
     def git(self, *args):
         who = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
@@ -383,52 +483,42 @@ class SizeTest(LibraryTest):
     def test_points_out_growth_compared_with_main(self):
         folder = self.add_sized()
         self.commit_on_main()
-        (folder / "references/new.md").write_text("z" * 40)
+        (folder / "references/new.md").write_text("z " * 10)
         self.add_skill("ai", "beta")
 
-        result = self.run_script("check.py")
+        out = self.report(CLAUDECODE="1")
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("description 10, main file 100, extra files 30 (+10 since main)", result.stdout)
-        self.assertRegex(result.stdout, "ai/beta: .*new since main")
+        self.assertIn("description 3, main file 100, extra files 30 (+10 since main)", out)
+        self.assertRegex(out, "ai/beta: .*new since main")
 
     def test_says_when_there_is_no_main_to_compare_with(self):
         self.add_sized()
 
-        result = self.run_script("check.py")
-
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("no main branch to compare with", result.stdout)
+        self.assertIn("no main branch to compare with", self.report(CLAUDECODE="1"))
 
     def test_compares_with_the_remote_main_in_a_clone_without_one(self):
         folder = self.add_sized()
         self.commit_on_main()
         self.git("update-ref", "refs/remotes/origin/main", "main")
         self.git("branch", "-D", "main")
-        (folder / "references/new.md").write_text("z" * 40)
+        (folder / "references/new.md").write_text("z " * 10)
 
-        result = self.run_script("check.py")
-
-        self.assertIn("extra files 30 (+10 since origin/main)", result.stdout)
+        self.assertIn("extra files 30 (+10 since origin/main)", self.report(CLAUDECODE="1"))
 
     def test_counts_a_linked_file_once_and_reports_no_growth_for_it(self):
         folder = self.add_sized()
         (folder / "references/link.md").symlink_to("more.md")
         self.commit_on_main()
 
-        result = self.run_script("check.py")
-
-        self.assertIn("extra files 20\n", result.stdout)
+        self.assertIn("extra files 20\n", self.report(CLAUDECODE="1"))
 
     def test_leaves_out_files_git_ignores(self):
         folder = self.add_sized()
         (self.repo / ".gitignore").write_text("*.bak\n")
         self.commit_on_main()
-        (folder / "references/more.md.bak").write_text("y" * 80)
+        (folder / "references/more.md.bak").write_text("y " * 20)
 
-        result = self.run_script("check.py")
-
-        self.assertIn("extra files 20\n", result.stdout)
+        self.assertIn("extra files 20\n", self.report(CLAUDECODE="1"))
 
     def test_reports_no_growth_when_git_cannot_read_main(self):
         folder = self.add_sized()
@@ -439,11 +529,10 @@ class SizeTest(LibraryTest):
         ).stdout.strip()
         (self.repo / ".git/objects" / blob[:2] / blob[2:]).unlink()
 
-        result = self.run_script("check.py")
+        out = self.report(CLAUDECODE="1")
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("extra files 20 (could not compare with main)", result.stdout)
-        self.assertNotIn("+", result.stdout)
+        self.assertIn("extra files 20 (could not compare with main)", out)
+        self.assertNotIn("+", out)
 
     @unittest.skipIf(os.name != "posix" or os.geteuid() == 0, "needs a file that cannot be read")
     def test_never_fails_on_a_file_it_cannot_read(self):
@@ -451,9 +540,7 @@ class SizeTest(LibraryTest):
         (folder / "references/locked.txt").write_text("y")
         (folder / "references/locked.txt").chmod(0)
 
-        result = self.run_script("check.py")
-
-        self.assertEqual(result.returncode, 0, result.stderr)
+        self.report(CLAUDECODE="1")
 
 
 if __name__ == "__main__":

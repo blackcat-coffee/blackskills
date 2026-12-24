@@ -19,7 +19,10 @@ Create a skill through an interview, with a spec and test scenarios that stay in
 - `scripts/check.py` checks the mechanical rules of every skill, with no exemptions. A borrowed file is one with a `source:`, or in `references/<owner>/`; its `licence:` line names the notice files beside it. A link must stay inside its skill folder, because skills are linked one folder at a time. The template's `##` and `###` headings are the only ones allowed; anything finer goes under `####`.
 - The PR is opened after the checks pass and before the user's yes, so there is something to say yes to; merging stays the user's. The confirmation summary asks for it, as for the sub-agent (a guess: unproven that the agent then pushes without asking again).
 - A failed check or test stops the PR. A scenario that still fails does not; the Evidence section shows it.
-- `scripts/check.py` reports every skill's token size (description, main file, extra files) and any growth since `main`, and never fails because of it. A token is estimated as 4 characters, so the script needs nothing installed.
+- `scripts/check.py` reports every skill's token size (description, main file, extra files) and any growth since `main`, and never fails because of it.
+- The agent the session runs in counts, never a count of characters: the input tokens it reports for the text, minus those for an empty one, with tools off. It needs no API key and works with local models. Being about 100 tokens off is fine.
+- Text is sent in pieces of 6000 characters, because a local model with a small context window cuts off more without saying so.
+- Claude Code and OpenCode are covered. Copilot is not: it could not be tried (monthly limit reached).
 
 ## Not yet covered
 
