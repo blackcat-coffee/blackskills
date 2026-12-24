@@ -4,7 +4,7 @@ A library of [Agent Skills](https://agentskills.io), grouped into categories. Ea
 
 | Category | Plugin | Skills |
 |---|---|---|
-| `ai` | `black-ai` `skill-builder` (creates a skill by interviewing you), `blackskills-hello` (placeholder that proves the install works) |
+| `ai` | `black-ai` | `skill-builder` (creates a skill by interviewing you), `blackskills-hello` (placeholder that proves the install works) |
 
 Per agent, use **one** route for a category: a plugin install or the link, not both.
 

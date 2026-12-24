@@ -16,8 +16,9 @@ Not read: Hoffman, Crandall and Shadbolt (1998), Human Factors 40(2), a later ac
 - **Timeline** (p. 466): sequence and duration of events, including perceptions and thoughts. It exposes inconsistencies and gaps.
 - **Decision points** (p. 466): moments where the interviewee agrees other reasonable actions were possible, or another person might have chosen differently.
 - **Probes** (table I, p. 466): cues, knowledge, analogues, goals, options, basis, experience, aiding, time pressure, situation assessment, hypotheticals. Order and wording follow the dialogue, and answered questions are skipped (p. 465).
-- Ask for specific goals, not general ones; options, including unconsidered ones, best reveal the reasons for a choice (p. 467).
-- **Limits** (p. 467-468): reliability is hard to assess, and memory changes. Two coders found the same decision points well (81-100%) but classified strategies less so (66.5% exact). Results depend on the interviewer's knowledge of the domain.
+- Against bias, the account comes first and uninterrupted, and the interviewer does not directly ask why an action was taken. The interview keeps to this by asking how a choice was made.
+- Ask for specific goals, not general ones; reasons are most often brought out through the choices not made or rejected (p. 467).
+- **Limits** (p. 467-468): reliability is hard to assess, and memory changes. Two coders found the same decision points well (81-100%) but classified strategies less so (66.5% exact, 87.8% counting adjacent categories). From their own experience, the authors add that results depend on the interviewer's knowledge of the domain.
 
 ## How the Builder departs from it
 

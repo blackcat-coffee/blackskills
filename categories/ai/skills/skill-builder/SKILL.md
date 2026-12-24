@@ -1,6 +1,6 @@
 ---
 name: skill-builder
-description: Creates a new agent skill by interviewing the user, then writing its spec, test scenarios and SKILL.md. Use when the user wants to create, build or write a new skill.
+description: Creates a new agent skill by interviewing the user, then writing its spec, test scenarios and SKILL.md. Use when the user wants a new skill.
 metadata:
   version: "1.0.0"
 ---

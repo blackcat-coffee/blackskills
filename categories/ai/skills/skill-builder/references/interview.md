@@ -1,6 +1,6 @@
 # The interview
 
-Cognitive Task Analysis with the Critical Decision Method (Klein, Calderwood and MacGregor, 1989): people describe one concrete occasion better than general rules. Ask in rounds as in [mattpocock/grilling.md](mattpocock/grilling.md), each question with a recommended answer, and look facts up with your own tools.
+Cognitive Task Analysis with the Critical Decision Method (Klein, Calderwood and MacGregor, 1989): people describe one concrete occasion better than general rules. Ask in rounds as in [mattpocock/grilling.md](mattpocock/grilling.md), each question with a recommended answer. Look facts up yourself; a sub-agent for that is optional.
 
 Each question follows from the previous answers. The probes below are kinds of question to draw on, not a list to run through.
 
@@ -13,7 +13,7 @@ Each question follows from the previous answers. The probes below are kinds of q
    - Knowledge: what did you need to know, and where did it come from?
    - Goals: what exactly were you after at that moment?
    - Options: what else could you have done?
-   - Basis: why this one and not the others? Was there a rule?
+   - Basis: how did you pick this one over the others? Was there a rule?
    - Mistakes: what goes wrong here, and what would have prevented it?
    - What if: had a key fact been different, what would you have done?
 6. **Gaps.** Ask what the occasion did not cover: other starting points, what must never happen, when to stop and ask, what the result looks like.
