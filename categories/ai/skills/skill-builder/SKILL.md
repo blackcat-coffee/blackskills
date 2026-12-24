@@ -23,7 +23,7 @@ Done when: you know where the Built skill would go and which names are taken.
 
 Run [the interview](references/interview.md). Then settle what is still open: the name, the category if the repo has them, and whether the agent may start the skill on its own.
 
-Finish with a summary of what the skill does and how, step by step. End it by saying that a yes also asks you to start sub-agents for the review and the scenarios, and ask the user to confirm.
+Finish with a summary of what the skill does and how, step by step. End it by saying that a yes also asks you to start one sub-agent on a small model for the review, and ask the user to confirm.
 
 Done when: no step or decision point is open to two readings, and the user has confirmed the summary.
 
@@ -50,9 +50,9 @@ Then review every Built skill, text-only ones too, with [the code review](refere
 - Spec: `specs/<name>/spec.md`. No issue tracker or setup is needed.
 - Standards: what the repo documents, plus [the writing rules](references/mattpocock/writing-for-agents.md) for the skill's text.
 - Add to the Standards brief: every link and file reference resolves, and no two files contradict each other.
-- The user's yes to the summary asked for these sub-agents, and for those that run the scenarios: start them. Only where your agent has no way to start one, do that work yourself and say so.
+- To keep the cost low, one sub-agent does both halves, instead of the two it describes, and reports them separately. The user's yes asked for it: start it on the smallest model you can choose that can still review (in Claude Code, Haiku), and wait for its report before going on. Where your agent cannot start one, review it yourself and say so.
 
-Fix the findings, or say why one stands. Then run each scenario once on the Built skill, each in its own sub-agent. Give the run the skill, the starting situation and the request, not the expected result. Use a throwaway copy of the starting situation. Anything that would reach outside it (issues, messages, payments, deployments) is described instead of done.
+Fix the findings, or say why one stands. Then run each scenario once on the Built skill yourself, with no sub-agents: work from the skill, the starting situation and the request, and compare with the expected result afterwards. Use a throwaway copy of the starting situation. Anything that would reach outside it (issues, messages, payments, deployments) is described instead of done.
 
 Fix what fails and run that scenario again.
 

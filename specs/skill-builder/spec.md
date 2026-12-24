@@ -12,7 +12,7 @@ Create a skill through an interview, with a spec and test scenarios that stay in
 - Specs live in `specs/<name>/`, outside every plugin folder, because a plugin install copies the whole folder.
 - Borrowed work is copied into `references/mattpocock/` (ADR 0001).
 - A scenario never acts outside its throwaway copy.
-- The confirmation summary asks for sub-agents. In a trial the Builder did both reviews and all scenarios itself although it could start them; our explanation is that agents such as Claude Code start sub-agents only when the user asks.
+- One sub-agent on a small model reviews; the scenarios run in the main session. Five sub-agents cost $1.18 a build against $0.44 without (one run each), too much for the gain. The confirmation summary asks for the sub-agent, because without that the Builder did the review itself.
 - Every Built skill gets the two-axis code review, text-only ones too: on the Builder itself it found broken links and contradictions that the checks and tests missed. It runs before the scenarios, so they test the final text.
 
 ## Not yet covered
