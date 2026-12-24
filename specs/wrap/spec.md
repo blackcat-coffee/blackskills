@@ -12,7 +12,7 @@ The user moves work to a fresh session without copying a path or summary. The oc
 - `.handoff/` is excluded through git's local exclude file: nothing is committed and `.gitignore` is not touched.
 - The agent may start it, but only suggests it and waits for a yes.
 - Writing rules are borrowed from Matt Pocock's `handoff` (ADR 0001), without the temporary directory.
-- It records context tokens and session total. The window size is not in Claude Code's session record, so it says "unknown"; so does every figure in other agents. Nothing is estimated.
+- It records context tokens (what the model holds now) and the session total (every reply's input and output added up, sub-agents included, so mostly re-reading). The window size is not in Claude Code's session record, so it says "unknown"; so does every figure in other agents. Nothing is estimated.
 - Both skills are in `black-ai`, not `black-productivity` as #3 says: they improve AI efficiency.
 - The suggestion is a Claude Code hook in the plugin (`categories/ai/hooks/`), silent below 200,000 tokens, speaking once and again after each further 50,000. An instruction line cannot do this: current models are not told their token use. Other agents come later.
 - 200K is the user's choice (guess that it is right: of 84 sessions measured, one reached it). It replaces #3's three tiers, and ignores Haiku 5.5's higher price above 100K. `BLACK_WRAP_AT` changes it (guess).

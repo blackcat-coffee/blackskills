@@ -31,12 +31,16 @@ def context(transcript):
     """The tokens the model held at its last reply, or None if that cannot be read."""
     try:
         with open(transcript, "rb") as file:
-            file.seek(max(0, os.path.getsize(transcript) - TAIL))
-            lines = file.read().decode("utf-8", "replace").splitlines()
+            # The end is enough, unless one very large line pushed the last reply out of it.
+            for start in (max(0, os.path.getsize(transcript) - TAIL), 0):
+                file.seek(start)
+                lines = file.read().decode("utf-8", "replace").splitlines()
+                main = [usage for side, usage in replies(lines) if not side and inputs(usage)]
+                if main:
+                    return inputs(main[-1])
     except OSError:
-        return None
-    main = [usage for side, usage in replies(lines) if not side and inputs(usage)]
-    return inputs(main[-1]) if main else None
+        pass
+    return None
 
 
 def session():

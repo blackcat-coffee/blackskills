@@ -49,7 +49,8 @@ def main():
     print(f"context: {f'{context} tokens' if context else 'unknown'}")
     # Claude Code's record of a session does not say how large the window is.
     print("window: unknown")
-    print(f"session total: {f'{total} tokens' if total else 'unknown'}")
+    summed = f"{total} tokens, each reply's re-reading included" if total else "unknown"
+    print(f"session total: {summed}")
 
 
 if __name__ == "__main__":

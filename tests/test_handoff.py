@@ -103,7 +103,14 @@ class NewHandoffTest(HandoffTest):
 
         self.assertIn("context: 5000 tokens\n", out)
         self.assertIn("window: unknown\n", out)
-        self.assertIn("session total: 6709 tokens\n", out)
+        self.assertIn("session total: 6709 tokens, each reply's re-reading included\n", out)
+
+    def test_finds_the_last_reply_behind_a_very_large_result(self):
+        self.transcript(reply(1, 5000), {"type": "user", "content": "x" * 1_500_000})
+
+        out = self.run_script(HANDOFF, CLAUDE_CODE_SESSION_ID="abc").stdout
+
+        self.assertIn("context: 5000 tokens\n", out)
 
     def test_says_unknown_outside_claude_code(self):
         out = self.run_script(HANDOFF).stdout

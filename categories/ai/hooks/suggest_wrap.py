@@ -34,7 +34,7 @@ def main():
     note = (
         f"The context is at {tokens // 1000}K tokens. At the end of this reply, suggest in one or two"
         " sentences that the user wraps up: the black-ai:wrap skill, then /clear and /black-ai:resume."
-        " Only suggest it; wrap after a yes."
+        " Suggest it; wrap once the user says yes."
     )
     event = data.get("hook_event_name")
     print(json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": note}}))
