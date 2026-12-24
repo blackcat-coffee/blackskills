@@ -15,4 +15,15 @@ Tested 2026-12-24 with Claude Code 2.1.357 and OpenCode 2.6.7 (`deepseek-v4.1-fl
 
 The [skills docs](https://code.claude.com/docs/en/skills.md) say edits are picked up within a running session. That did not happen here through a linked plugin folder; an unlinked one was not compared.
 
-Not tested: Codex (not logged in), GitHub Copilot, and installing the marketplace from GitHub (possible only once this is on `main`).
+## Installs from GitHub
+
+Tested 2026-12-24 after the merge to `main`, with Claude Code 2.1.357 and GitHub Copilot CLI 1.0.129.
+
+| Check | Result |
+|---|---|
+| Claude Code: add the marketplace, install `black-ai`, run | Run as `black-ai:blackskills-hello` |
+| Copilot CLI: add the marketplace, install `black-ai` | Installed, 1 skill; listed as `blackskills-hello`, no prefix shown |
+| Copilot CLI: skill linked into `~/.agents/skills` | Listed as `blackskills-hello` |
+| Copilot CLI: run the skill | **Not tested**: monthly quota used up |
+
+Not tested: Codex (not logged in).
