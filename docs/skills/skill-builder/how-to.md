@@ -1,5 +1,5 @@
 <!-- nav -->
-← [Skill builder](README.md) · [Handoff →](../handoff/README.md)
+← [Skill builder](README.md) · [Wrap and resume →](../wrap-and-resume/README.md)
 
 [Docs](../README.md) › [Skill builder](README.md) › **Build or change a skill**
 <!-- /nav -->
@@ -55,7 +55,7 @@ Read the report. Answer yes, no or what to change, and merge the pull request yo
 <!-- nav -->
 ---
 
-← [Skill builder](README.md) · [Handoff →](../handoff/README.md)
+← [Skill builder](README.md) · [Wrap and resume →](../wrap-and-resume/README.md)
 
 [Docs](../README.md) › [Skill builder](README.md) › **Build or change a skill**
 <!-- /nav -->

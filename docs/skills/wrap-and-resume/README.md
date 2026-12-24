@@ -1,10 +1,10 @@
 <!-- nav -->
 ← [Build or change a skill](../skill-builder/how-to.md) · [Move your work to a fresh session →](how-to.md)
 
-[Docs](../README.md) › **Handoff**
+[Docs](../README.md) › **Wrap and resume**
 <!-- /nav -->
 
-# Handoff
+# Wrap and resume
 
 **In short:** `wrap` writes down where your work stands, and `resume` picks it up in a fresh session.
 
@@ -37,5 +37,5 @@ In Claude Code you also get a suggestion to wrap when a session grows large. [Ch
 
 ← [Build or change a skill](../skill-builder/how-to.md) · [Move your work to a fresh session →](how-to.md)
 
-[Docs](../README.md) › **Handoff**
+[Docs](../README.md) › **Wrap and resume**
 <!-- /nav -->

@@ -1,7 +1,7 @@
 <!-- nav -->
-← [Handoff](README.md) · [Handoff settings →](reference.md)
+← [Wrap and resume](README.md) · [Wrap and resume settings →](reference.md)
 
-[Docs](../README.md) › [Handoff](README.md) › **Move your work to a fresh session**
+[Docs](../README.md) › [Wrap and resume](README.md) › **Move your work to a fresh session**
 <!-- /nav -->
 
 # Move your work to a fresh session
@@ -48,7 +48,7 @@ The changes are uncommitted. Should I commit them?
 <!-- nav -->
 ---
 
-← [Handoff](README.md) · [Handoff settings →](reference.md)
+← [Wrap and resume](README.md) · [Wrap and resume settings →](reference.md)
 
-[Docs](../README.md) › [Handoff](README.md) › **Move your work to a fresh session**
+[Docs](../README.md) › [Wrap and resume](README.md) › **Move your work to a fresh session**
 <!-- /nav -->

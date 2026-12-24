@@ -13,6 +13,7 @@ Create or update a skill through an interview, with a spec and test scenarios th
 - One build makes several skills only when they are closely related, as `wrap` and `resume` are.
 - Every build ends with documentation for people, in the layout the user chose for another project: by topic, high level to detail, the same navigation top and bottom. It is plain Markdown because HTML will be made from it later.
 - A script writes the navigation and checks links, since that needs no judgement; readability is the reviewer's. A repo with documentation of another shape keeps it.
+- A topic is named after its skills: a topic called "Handoff" read like a `/handoff` command, which does not exist.
 - How-to pages show real exchanges only, and no screenshots: the skills are used by chatting.
 - Anyone may install it. Where a repo has no `categories/`, skills go in `skills/<name>/`.
 - The agent may start it on its own: it is meant to fire when someone asks for a skill.

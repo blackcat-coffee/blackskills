@@ -8,7 +8,7 @@ The documentation folder the repo already uses for its users, otherwise `docs/sk
 
 ## Pages
 
-A **topic** is one skill, or closely related skills together.
+A **topic** is one skill, or closely related skills together. Its title and folder name the skills themselves, such as "Wrap and resume", so a reader never looks for a command that does not exist.
 
 ```text
 docs/skills/

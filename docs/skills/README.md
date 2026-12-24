@@ -15,7 +15,7 @@ A library of skills for AI coding agents such as Claude Code. A skill is a set o
 Read them in order, or jump to the one you need.
 
 1. **[Skill builder](skill-builder/README.md)**: make your own skill, or change one, by answering questions.
-2. **[Handoff](handoff/README.md)**: carry your work into a fresh session.
+2. **[Wrap and resume](wrap-and-resume/README.md)**: carry your work into a fresh session.
 
 <!-- nav -->
 ---

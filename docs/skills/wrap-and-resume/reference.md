@@ -1,10 +1,10 @@
 <!-- nav -->
 ← [Move your work to a fresh session](how-to.md)
 
-[Docs](../README.md) › [Handoff](README.md) › **Handoff settings**
+[Docs](../README.md) › [Wrap and resume](README.md) › **Wrap and resume settings**
 <!-- /nav -->
 
-# Handoff settings
+# Wrap and resume settings
 
 | Setting | What it does | Values | Default |
 |---|---|---|---|
@@ -18,5 +18,5 @@
 
 ← [Move your work to a fresh session](how-to.md)
 
-[Docs](../README.md) › [Handoff](README.md) › **Handoff settings**
+[Docs](../README.md) › [Wrap and resume](README.md) › **Wrap and resume settings**
 <!-- /nav -->
