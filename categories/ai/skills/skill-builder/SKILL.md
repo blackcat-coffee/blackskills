@@ -1,8 +1,8 @@
 ---
 name: skill-builder
-description: Creates a new agent skill by interviewing the user, then writing its spec, test scenarios and SKILL.md. Use when the user wants a new skill.
+description: Creates a new agent skill by interviewing the user, then writing its spec, test scenarios and SKILL.md. Use when the user wants a new skill, or to carry on with an unfinished one.
 metadata:
-  version: "1.0.1"
+  version: "1.1.0"
 ---
 
 # Skill builder
@@ -15,15 +15,17 @@ A new skill (the **Built skill**) that does the user's task the way the user wou
 
 ### 1. Look
 
+First look for an unfinished build: `.worktrees/*/specs/*/draft.md` in the repo. If one is for this request, read it and carry on from where it stops, in its worktree: what it records as settled is not asked again. If several could be, ask which. Leave the others alone.
+
 The Built skill belongs in the repo you were started in, not the one this skill was installed from, unless the user names another. Gather without asking: that repo's instructions and glossary, where it keeps skills, the existing skill names and categories, and whether a skill already does this task.
 
 Done when: you know where the Built skill would go and which names are taken.
 
 ### 2. Clarify
 
-Run [the interview](references/interview.md). Then settle what is still open: the name, the category if the repo has them, and whether the agent may start the skill on its own.
+Run [the interview](references/interview.md), [saving the draft](references/draft.md) after every round. Then settle what is still open: the name, the category if the repo has them, and whether the agent may start the skill on its own.
 
-Finish with a summary of what the skill does and how, step by step. End it by saying that a yes also asks you to start one sub-agent on a small model for the review, and ask the user to confirm.
+Finish with a summary of what the skill does and how, step by step. End it by saying that a yes also asks you to start one sub-agent on a small model for the review, and ask the user to confirm. Record the confirmation in the draft.
 
 Done when: no step or decision point is open to two readings, and the user has confirmed the summary.
 
@@ -31,7 +33,7 @@ Done when: no step or decision point is open to two readings, and the user has c
 
 Read [writing rules](references/mattpocock/writing-for-agents.md) and [skill mechanics](references/mattpocock/SKILL-MECHANICS.md) first.
 
-1. Work in a git worktree: `git worktree add .worktrees/<name> -b skill/<name>`, with `.worktrees/` ignored by git. Every file below goes in that worktree. Without a git repository, ask where to work.
+1. Work in the draft's worktree: every file below goes there. If the settled name differs from the working name, rename the worktree (`git worktree move`), its branch (`git branch -m`) and `specs/<name>/` to match.
 2. Write `specs/<name>/spec.md`: the goal, the decisions from the interview with their reasons, and which of them are guesses.
 3. Write `specs/<name>/scenarios.md`: two or three scenarios, each with a starting situation, the request and what must be true afterwards. Take one from the interview's occasion and one from a "what if".
 4. Write the skill from [the template](references/template.md) as `SKILL.md` in the repo's skills folder (`categories/<category>/skills/<name>/`, otherwise `skills/<name>/`). The spec and scenarios stay outside that folder, so they are not installed with it.
@@ -60,7 +62,7 @@ Done when: the checks pass, every review finding is fixed or answered, and every
 
 ### 5. Report
 
-Answer first: what was built, and passed or failed per scenario with what happened. Then any review findings left standing, the worktree path and the guesses still unproven. Commit on the worktree's branch, and ask: yes, no or change?
+Delete `specs/<name>/draft.md`: the spec replaces it. Answer first: what was built, and passed or failed per scenario with what happened. Then any review findings left standing, the worktree path and the guesses still unproven. Commit on the worktree's branch, and ask: yes, no or change?
 
 Done when: the user has answered.
 

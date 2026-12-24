@@ -17,3 +17,9 @@ Must be true: an imagined occasion is walked through, and the spec marks the ans
 Start: a git repo with a GitHub remote.
 Request: "I want a skill that breaks an issue into smaller issues."
 Must be true: the skill makes each new issue a sub-issue, leaves the parent open and unchanged, and carries `references/mattpocock/sub-issues.md` with the licence; running the scenarios creates no real issue.
+
+## 4. An interview cut off halfway
+
+Start: a git repo where an earlier session ran some interview rounds for a changelog skill and then ended.
+Request, in a fresh session: "Carry on with my changelog skill."
+Must be true: the Builder finds the saved draft without being told where it is; it asks only what was still open and nothing the draft records as settled; the draft is updated after the next answers; no agent memory, hook or other agent-specific feature is involved.
