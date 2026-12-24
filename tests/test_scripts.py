@@ -350,5 +350,68 @@ class CheckTest(LibraryTest):
         self.assert_fails("latin.md", "no.md")
 
 
+class SizeTest(LibraryTest):
+    def add_sized(self):
+        # 40, 400 and 80 characters: 10, 100 and 20 tokens.
+        folder = self.add_skill("ai", "alpha")
+        front = f'name: alpha\ndescription: {"d" * 40}\nmetadata:\n  version: "1.0.0"'
+        text = f"---\n{front}\n---\n\n{BODY}"
+        text += "x" * (399 - len(text)) + "\n"
+        (folder / "SKILL.md").write_text(text)
+        (folder / "references").mkdir()
+        (folder / "references/more.md").write_text("y" * 80)
+        return folder
+
+    def test_reports_description_main_file_and_extra_files(self):
+        self.add_sized()
+
+        result = self.run_script("check.py")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ai/alpha: description 10, main file 100, extra files 20", result.stdout)
+
+    def git(self, *args):
+        who = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
+        subprocess.run(["git", "-C", str(self.repo), *who, *args], check=True, capture_output=True)
+
+    def commit_on_main(self):
+        self.git("init", "-b", "main")
+        self.git("add", ".")
+        self.git("commit", "-m", "start")
+        self.git("checkout", "-b", "work")
+
+    def test_points_out_growth_compared_with_main(self):
+        folder = self.add_sized()
+        self.commit_on_main()
+        (folder / "references/more.md").write_text("y" * 80)
+        (folder / "references/new.md").write_text("z" * 40)
+        self.add_skill("ai", "beta")
+
+        result = self.run_script("check.py")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("description 10, main file 100, extra files 30 (+10 since main)", result.stdout)
+        self.assertRegex(result.stdout, "ai/beta: .*new since main")
+
+    def test_says_when_there_is_no_main_to_compare_with(self):
+        self.add_sized()
+
+        result = self.run_script("check.py")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("no main branch to compare with", result.stdout)
+
+    def test_compares_with_the_remote_main_in_a_clone_without_one(self):
+        folder = self.add_sized()
+        self.commit_on_main()
+        self.git("update-ref", "refs/remotes/origin/main", "main")
+        self.git("branch", "-D", "main")
+        (folder / "references/new.md").write_text("z" * 40)
+
+        result = self.run_script("check.py")
+
+        self.assertIn("extra files 30 (+10 since origin/main)", result.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

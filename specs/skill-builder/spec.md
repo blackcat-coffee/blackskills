@@ -19,7 +19,8 @@ Create a skill through an interview, with a spec and test scenarios that stay in
 - `scripts/check.py` checks the mechanical rules of every skill, with no exemptions. A borrowed file is one with a `source:`, or in `references/<owner>/`; its `licence:` line names the notice files beside it. A link must stay inside its skill folder, because skills are linked one folder at a time. The template's `##` and `###` headings are the only ones allowed; anything finer goes under `####`.
 - The PR is opened after the checks pass and before the user's yes, so there is something to say yes to; merging stays the user's. The confirmation summary asks for it, as for the sub-agent (a guess: unproven that the agent then pushes without asking again).
 - A failed check or test stops the PR. A scenario that still fails does not; the Evidence section shows it.
+- `scripts/check.py` reports every skill's token size (description, main file, extra files) and any growth since `main`, and never fails because of it. A token is estimated as 4 characters, so the script needs nothing installed.
 
 ## Not yet covered
 
-Token size (#10), updating a skill (#11), refreshing borrowed work (#12).
+Updating a skill (#11), refreshing borrowed work (#12).

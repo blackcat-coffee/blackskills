@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Check every skill's mechanical rules."""
+"""Check every skill's mechanical rules, and report its token size."""
 
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 from urllib.parse import unquote
@@ -41,9 +42,16 @@ def fields(front):
     return found
 
 
+def description_value(inline, lines):
+    """The description as written, without the marker of a block."""
+    if inline.startswith((">", "|")):
+        inline = ""
+    return " ".join(line.strip() for line in [inline, *lines]).strip()
+
+
 def description_problem(inline, lines):
     block = inline.startswith((">", "|"))
-    value = " ".join(line.strip() for line in ([] if block else [inline]) + lines).strip()
+    value = description_value(inline, lines)
     if not value.strip("\"' "):
         return "front matter needs a description"
     if block:
@@ -167,11 +175,85 @@ def name_problems():
     return problems
 
 
+def tokens(text):
+    """An estimate, at 4 characters a token: counting exactly needs a model's tokenizer."""
+    return (len(text) + 3) // 4
+
+
+def sizes(files):
+    """The token size of a skill's parts, from its files' texts by their path inside it."""
+    main_file = files.get("SKILL.md", "")
+    front = fields(front_matter(main_file)[0])
+    description = description_value(*front.get("description", ("", []))).strip("\"'")
+    extra = sum(tokens(text) for path, text in files.items() if path != "SKILL.md")
+    return {"description": tokens(description), "main file": tokens(main_file), "extra files": extra}
+
+
+def normalise(data):
+    """A file's text as counted, the same from the working tree and from git."""
+    if b"\0" in data:
+        return ""  # binary: nobody reads it as tokens
+    return data.decode("utf-8-sig", errors="replace").replace("\r\n", "\n")
+
+
+def working_files(folder):
+    files = (p for p in folder.rglob("*") if p.is_file() and "__pycache__" not in p.parts)
+    return {p.relative_to(folder).as_posix(): normalise(p.read_bytes()) for p in files}
+
+
+def git(*args):
+    """A git command's output in the library, or None where it fails."""
+    try:
+        result = subprocess.run(["git", "-C", str(REPO), *args], capture_output=True)
+    except OSError:
+        return None
+    return result.stdout if result.returncode == 0 else None
+
+
+def main_branch():
+    """`main`, or the remote's in a clone without one. None where there is neither."""
+    for ref in ("main", "origin/main"):
+        if git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}") is not None:
+            return ref
+    return None
+
+
+def committed_files(ref, folder):
+    """The skill folder's files as they are on `ref`. Empty if it is not there."""
+    inside = folder.relative_to(REPO).as_posix()
+    listed = git("ls-tree", "-r", "-z", "--name-only", ref, "--", f"{inside}/") or b""
+    paths = [path for path in listed.decode(errors="surrogateescape").split("\0") if path]
+    return {
+        path[len(inside) + 1:]: normalise(git("cat-file", "blob", f"{ref}:./{path}") or b"")
+        for path in paths
+    }
+
+
+def size_report():
+    """Every skill's token size, and its growth since `main`. There is no limit."""
+    ref = main_branch()
+    lines = ["Token size (estimated, 4 characters a token):"]
+    if not ref:
+        lines[0] += " no main branch to compare with"
+    for folder in skill_folders():
+        before_files = committed_files(ref, folder) if ref else {}
+        before = sizes(before_files)
+        parts = []
+        for part, size in sizes(working_files(folder)).items():
+            grown = size - before[part]
+            note = f" (+{grown} since {ref})" if before_files and grown > 0 else ""
+            parts.append(f"{part} {size}{note}")
+        new = f" (new since {ref})" if ref and not before_files else ""
+        lines.append(f"  {folder.parts[-3]}/{folder.name}: {', '.join(parts)}{new}")
+    return "\n".join(lines)
+
+
 def main():
     problems = name_problems()
     for folder in skill_folders():
         for check in (front_matter_problems, link_problems, credit_problems, template_problems):
             problems += check(folder)
+    print(size_report())
     for problem in problems:
         print(problem, file=sys.stderr)
     return 1 if problems else 0

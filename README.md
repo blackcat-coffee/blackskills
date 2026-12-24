@@ -50,7 +50,7 @@ Ask your agent for a new skill, which starts `skill-builder`. Its spec and test 
 By hand, put it in `categories/<category>/skills/<name>/SKILL.md`. Outside Claude Code there is no prefix, so a name may be used only once across all categories.
 
 ```sh
-./scripts/check.py                      # names, front matter, links, credits, licences, template
+./scripts/check.py                      # names, front matter, links, credits, licences, template; reports token sizes
 python3 -m unittest discover -s tests   # tests for the scripts
 ```
 
