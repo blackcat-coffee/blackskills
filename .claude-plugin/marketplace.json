@@ -1,0 +1,12 @@
+{
+  "name": "blackskills",
+  "description": "A library of agent skills, one plugin per category.",
+  "owner": { "name": "Patriek van Dorp" },
+  "plugins": [
+    {
+      "name": "black-ai",
+      "source": "./categories/ai",
+      "description": "Skills for making and improving agent skills."
+    }
+  ]
+}
