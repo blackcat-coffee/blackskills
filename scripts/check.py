@@ -17,9 +17,9 @@ from urllib.parse import unquote
 REPO = Path(__file__).resolve().parent.parent
 
 
-def skill_folders(category="*"):
+def skill_folders(category="*", root=REPO):
     """The folders that hold a skill, in one category or in all of them."""
-    return [f.parent for f in sorted(REPO.glob(f"categories/{category}/skills/*/SKILL.md"))]
+    return [f.parent for f in sorted(root.glob(f"categories/{category}/skills/*/SKILL.md"))]
 
 
 STEPS = ["### 1. Look", "### 2. Clarify", "### 3. Do", "### 4. Check", "### 5. Report"]
