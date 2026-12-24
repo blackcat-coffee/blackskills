@@ -86,6 +86,12 @@ def merge(ours, base, theirs):
     return result.stdout if result.returncode == 0 else None
 
 
+def listed(front, key):
+    """A front matter value, or each item of its list."""
+    block = re.search(rf"^{key}:(.*(?:\n[ \t]+.*)*)", front, re.MULTILINE)
+    return [line.strip(" \t-\"'") for line in block[1].splitlines() if line.strip()] if block else []
+
+
 def body_of(text):
     return front_matter(text)[1].lstrip("\n")
 
@@ -104,48 +110,54 @@ class Refresh:
 
     def borrowed(self):
         """Every file that records a source, with its front matter."""
-        for category in sorted(self.root.glob("categories/*/skills/*/SKILL.md")):
-            for path in sorted(category.parent.rglob("*.md")):
+        for folder in skill_folders(root=self.root):
+            for path in sorted(folder.rglob("*.md")):
                 front = front_matter(read(path))[0]
                 if not path.is_symlink() and re.search(r"^source:", front, re.MULTILINE):
                     yield path, front
 
-    def all(self):
+    def refresh_all(self):
         for path, front in self.borrowed():
             where = path.relative_to(self.root).as_posix()
-            block = re.search(r"^source:(.*(?:\n[ \t]+.*)*)", front, re.MULTILINE)[1]
-            urls = [line.strip(" \t-\"'") for line in block.splitlines() if line.strip()]
             # Sources from one repository at one commit move together: they share a `commit:`.
             groups = {}
-            for url in urls:
+            for url in listed(front, "source"):
                 source = SOURCE.fullmatch(url)
                 if not source:
                     raise Stop(f"{where}: cannot follow this source: {url}")
+                if source[2] not in listed(front, "commit"):
+                    raise Stop(f"{where}: `commit:` does not have the commit of this source: {url}")
                 groups.setdefault(source.groups()[:2], []).append(source[3])
             for (name, commit), sources in groups.items():
-                self.one(path, where, self.upstream(name), commit, sources)
+                self.refresh_group(path, where, self.upstream(name), commit, sources)
 
-    def one(self, path, where, upstream, commit, sources):
+    def refresh_group(self, path, where, upstream, commit, sources):
         moved = {source: upstream.now_at(commit, source) for source in sources}
         changed = [
             source for source, new in moved.items()
-            if new != source or upstream.text(commit, source) != upstream.text(upstream.head, new)
+            if new and (new != source or upstream.text(commit, source) != upstream.text(upstream.head, new))
         ]
+        gone = [source for source, new in moved.items() if not new]
         licences = self.licence_changes(upstream, commit, moved)
-        if not changed and not licences:
+        if not (changed or gone or licences):
             return
         compare = f"{upstream.url}/compare/{commit}...{upstream.head}"
-        for source in changed:
-            self.diffs[upstream.name, commit, source] = (moved[source], compare, upstream.diff(commit, source, moved[source]))
-        self.notices(path, where, licences)
-        gone = [source for source, new in moved.items() if not new]
+        for source in [*changed, *gone]:
+            diff = upstream.diff(commit, source, moved[source])
+            self.diffs[upstream.name, commit, source] = (moved[source], compare, diff)
+        self.update_notices(path, where, licences)
         if gone:
-            self.by_hand += [f"`{where}`: `{source}` was removed upstream. The copy is unchanged." for source in gone]
+            # One `commit:` covers the group, so none of it can move.
+            self.by_hand += [
+                f"`{where}`: `{source}` was removed upstream. Drop it from `source:`, or remove the copy:"
+                " until then every refresh reports it." for source in gone
+            ]
+            self.by_hand += [f"`{where}`: apply the change to `{source}` by hand." for source in changed]
             return
 
         text = read(path)
-        head = text[: len(text) - len(body_of(text))]
         body = body_of(text)
+        head = text[: len(text) - len(body)]
         for source in changed:
             old = body_of(upstream.text(commit, source))
             new = body_of(upstream.text(upstream.head, moved[source]))
@@ -161,7 +173,7 @@ class Refresh:
         self.copies.append(f"`{where}`: {upstream.name} `{commit[:7]}` → `{upstream.head[:7]}`")
 
     def licence_changes(self, upstream, commit, moved):
-        """Each licence file that differs at HEAD, as (old text, new text)."""
+        """Each licence file that differs at HEAD, as (old text, new text). Also notes its diff."""
         changes = {}
         for source, new in moved.items():
             before = upstream.licences(commit, source)
@@ -169,29 +181,29 @@ class Refresh:
             for file in {*before, *after}:
                 if before.get(file) != after.get(file):
                     changes[file] = (before.get(file), after.get(file))
-                    self.licences[upstream.name, commit, file] = upstream.diff(commit, file, file)
+                    compare = f"{upstream.url}/compare/{commit}...{upstream.head}"
+                    self.licences[upstream.name, commit, file] = (file, compare, upstream.diff(commit, file, file))
         return changes
 
-    def notices(self, path, where, licences):
+    def update_notices(self, path, where, licences):
         """Replace the notice beside a copy that matches a licence upstream changed."""
         for file, (before, after) in licences.items():
             if before is None or after is None:
                 continue
-            for notice in path.parent.glob("LICENSE*"):
-                if read(notice).strip() == before.strip():
-                    notice.write_text(after, "utf-8")
-
-    def found_something(self):
-        return bool(self.diffs or self.licences)
+            matching = [n for n in path.parent.glob("LICENSE*") if read(n).strip() in (before.strip(), after.strip())]
+            if not matching:
+                self.by_hand.append(f"`{where}`: update the notice for `{file}` by hand. None beside it matches.")
+            for notice in matching:
+                notice.write_text(after, "utf-8")
 
 
 def fenced(diff):
     """A code block that upstream's own code blocks cannot close."""
-    ticks = "`" * max([3, *(len(run) + 1 for run in re.findall(r"`{3,}", diff))])
+    ticks = "`" * max([3, *(len(fence) + 1 for fence in re.findall(r"`{3,}", diff))])
     return f"{ticks}diff\n{diff.rstrip()}\n{ticks}"
 
 
-def pr_body(refresh, check):
+def pr_body(refresh, check_output):
     parts = ["Borrowed work changed upstream (ADR 0001). Nothing changes until this is merged."]
     if refresh.licences:
         files = "\n".join(f"- {name}: `{file}`" for name, _, file in refresh.licences)
@@ -200,18 +212,16 @@ def pr_body(refresh, check):
         parts.append("## To do by hand\n\n" + "\n".join(f"- [ ] {task}" for task in refresh.by_hand))
     if refresh.copies:
         parts.append("## Recorded commits moved on\n\n" + "\n".join(f"- {copy}" for copy in refresh.copies))
-    if check:
-        parts.append(f"## Check failed\n\n{fenced(check)}")
+    if check_output:
+        parts.append(f"## Check failed\n\n{fenced(check_output)}")
     parts.append("## Upstream changes")
-    sections = [(f"{name} `{file}`", "", diff) for (name, _, file), diff in refresh.licences.items()]
-    for (name, _, source), (new, compare, diff) in refresh.diffs.items():
-        renamed = f" → `{new}`" if new and new != source else ""
-        sections.append((f"{name} `{source}`{renamed}", f"[Compare]({compare})\n\n", diff))
     body = "\n\n".join(parts)
-    for title, link, diff in sections:
-        section = f"### {title}\n\n{link}{fenced(diff)}"
+    for (name, _, source), (new, compare, diff) in [*refresh.licences.items(), *refresh.diffs.items()]:
+        renamed = f" → `{new}`" if new and new != source else ""
+        title = f"### {name} `{source}`{renamed}\n\n[Compare]({compare})"
+        section = f"{title}\n\n{fenced(diff)}"
         if len(body) + len(section) > BODY_LIMIT:
-            section = f"### {title}\n\n{link}Too long to show here."
+            section = f"{title}\n\nToo long to show here."
         body += f"\n\n{section}"
     return body + "\n"
 
@@ -263,17 +273,17 @@ def main():
     try:
         with tempfile.TemporaryDirectory() as clones:
             refresh = Refresh(tree, clones)
-            refresh.all()
-            if not refresh.found_something():
+            refresh.refresh_all()
+            if not (refresh.diffs or refresh.licences):
                 print("Nothing newer upstream.")
                 return
-            check = check_problems(tree)
-            body = pr_body(refresh, check)
+            check_output = check_problems(tree)
+            body = pr_body(refresh, check_output)
             if args.dry_run:
                 print(body)
                 return
             refuse_to_overwrite()
-            print(publish(tree, body, draft=bool(refresh.licences or refresh.by_hand or check)))
+            print(publish(tree, body, draft=bool(refresh.licences or refresh.by_hand or check_output)))
     finally:
         git(REPO, "worktree", "remove", "--force", str(tree))
 

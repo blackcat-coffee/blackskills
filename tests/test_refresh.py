@@ -3,7 +3,7 @@ import subprocess
 import sys
 import unittest
 
-from test_scripts import BODY, LibraryTest
+from test_scripts import LibraryTest
 
 URL = "https://github.com/someone/skills"
 LICENCE = "MIT License\n\nCopyright (c) Someone\n"
@@ -220,6 +220,42 @@ class RefreshTest(LibraryTest):
         pr = self.created()
         self.assertIn("--draft", pr["args"])
         self.assertIn("removed upstream", pr["body"])
+
+    def test_a_removed_source_does_not_hide_the_changes_to_its_neighbours(self):
+        self.base = self.publish({"skills/other/SKILL.md": "Other.\n"})
+        path = self.borrow(sources=("skills/thing/SKILL.md", "skills/other/SKILL.md"))
+        self.start()
+        self.publish({"skills/other/SKILL.md": None, "skills/thing/SKILL.md": UPSTREAM + "\nNew rule.\n"})
+
+        self.refresh()
+
+        body = self.created()["body"]
+        self.assertIn(f"`{path}`: apply the change to `skills/thing/SKILL.md` by hand", body)
+        self.assertIn("`skills/other/SKILL.md` was removed upstream", body)
+        self.assertIn("until then every refresh reports it", body)
+
+    def test_an_edited_notice_is_left_to_a_person(self):
+        path = self.borrow()
+        notice = (self.repo / path).parent / "LICENSE"
+        notice.write_text("Our own wording.\n")
+        self.start()
+        self.publish({"LICENSE": "All rights reserved.\n"})
+
+        self.refresh()
+
+        body = self.created()["body"]
+        self.assertIn(f"`{path}`: update the notice for `LICENSE` by hand", body)
+        self.assertIn(f"[Compare]({URL}/compare/", body)
+
+    def test_a_commit_that_disagrees_with_its_source_is_an_error(self):
+        path = self.borrow()
+        file = self.repo / path
+        file.write_text(file.read_text().replace(f"commit: {self.base}", f"commit: {'0' * 40}"))
+        self.start()
+
+        result = self.refresh(code=1)
+
+        self.assertIn(f"{path}: `commit:`", result.stderr)
 
     def test_points_out_a_changed_licence_and_updates_the_notice(self):
         path = self.borrow()
