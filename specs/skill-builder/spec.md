@@ -2,11 +2,15 @@
 
 ## Goal
 
-Create or update a skill through an interview, with a spec and test scenarios that stay in the repo. Source: issues #2, #7, #8, #9, #10 and #11.
+Create or update a skill through an interview, with a spec and test scenarios that stay in the repo. Source: issues #2, #7, #8, #9, #10, #11 and #29.
 
 ## Decisions
 
 - Interview by the Critical Decision Method, in `grilling` rounds, with no fixed questions. Findings: `docs/research/critical-decision-method.md`.
+- Every question has a recommended answer and its reason, the account included: the Builder states its understanding and what it is unsure of. This departs from the method, which has people tell it unprompted; the risk that a plausible account is accepted instead of remembered is accepted. With nothing to go on it asks openly.
+- "yes to all" accepts one round, as in `grilling`, not later ones.
+- Every build has an issue where there is a tracker, so the work is followed there; its kind tells new skills, fixes and other changes apart. The interview stays out of it because issues may be public. Built skills track issues only if their task needs it.
+- One build makes several skills only when they are closely related, as `wrap` and `resume` are.
 - Anyone may install it. Where a repo has no `categories/`, skills go in `skills/<name>/`.
 - The agent may start it on its own: it is meant to fire when someone asks for a skill.
 - Specs live in `specs/<name>/`, outside every plugin folder, because a plugin install copies the whole folder.
