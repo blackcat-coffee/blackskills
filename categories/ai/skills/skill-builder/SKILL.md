@@ -44,15 +44,23 @@ Done when: spec, scenarios and skill exist in the worktree, and every decision i
 
 Run the repo's skill checks and tests, if it has any.
 
-Run each scenario once on the Built skill, in a fresh agent context where you can start one, otherwise in this one, and say which. Give the run the skill, the starting situation and the request, not the expected result. Use a throwaway copy of the starting situation. Anything that would reach outside it (issues, messages, payments, deployments) is described instead of done.
+Then review every Built skill, text-only ones too, with [the code review](references/mattpocock/code-review.md):
+
+- Fixed point: the commit the worktree's branch started from.
+- Spec: `specs/<name>/spec.md`. No issue tracker or setup is needed.
+- Standards: what the repo documents, plus [the writing rules](references/mattpocock/writing-for-agents.md) for the skill's text.
+- Add to the Standards brief: every link and file reference resolves, and no two files contradict each other.
+- Where you cannot start sub-agents, do the two reviews yourself, one after the other, and say so.
+
+Fix the findings, or say why one stands. Then run each scenario once on the Built skill, in a fresh agent context where you can start one, otherwise in this one, and say which. Give the run the skill, the starting situation and the request, not the expected result. Use a throwaway copy of the starting situation. Anything that would reach outside it (issues, messages, payments, deployments) is described instead of done.
 
 Fix what fails and run that scenario again.
 
-Done when: the checks pass and every scenario has a recorded result.
+Done when: the checks pass, every review finding is fixed or answered, and every scenario has a recorded result.
 
 ### 5. Report
 
-Answer first: what was built, and passed or failed per scenario with what happened. Then the worktree path and the guesses still unproven. Commit on the worktree's branch, and ask: yes, no or change?
+Answer first: what was built, and passed or failed per scenario with what happened. Then any review findings left standing, the worktree path and the guesses still unproven. Commit on the worktree's branch, and ask: yes, no or change?
 
 Done when: the user has answered.
 

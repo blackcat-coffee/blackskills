@@ -12,6 +12,7 @@ Create a skill through an interview, with a spec and test scenarios that stay in
 - Specs live in `specs/<name>/`, outside every plugin folder, because a plugin install copies the whole folder.
 - Borrowed work is copied into `references/mattpocock/` (ADR 0001).
 - A scenario never acts outside its throwaway copy.
+- Every Built skill gets the two-axis code review, text-only ones too: on the Builder itself it found broken links and contradictions that the checks and tests missed. It runs before the scenarios, so they test the final text.
 
 ## Not yet covered
 
