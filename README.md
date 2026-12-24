@@ -58,6 +58,17 @@ Inside Claude Code or OpenCode, the check also reports each skill's token size a
 
 A new category also needs `categories/<category>/.claude-plugin/plugin.json` and an entry in `.claude-plugin/marketplace.json`.
 
+## Refreshing borrowed work
+
+Work copied from others records its source and commit. This looks for newer versions upstream and opens a PR with them (needs `git` and a logged-in `gh`):
+
+```sh
+./scripts/refresh.py             # nothing newer means no PR
+./scripts/refresh.py --dry-run   # only show what the PR would say
+```
+
+The PR is a draft when something needs a person: a change that clashes with local edits, a source that was removed, a changed upstream licence, or a failing check.
+
 ## Licence
 
 [MIT](LICENSE)

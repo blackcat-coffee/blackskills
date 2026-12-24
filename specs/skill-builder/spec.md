@@ -32,6 +32,6 @@ Create or update a skill through an interview, with a spec and test scenarios th
 - "Before" results come from the changed scenarios run on the unchanged skill, so they also show that a new scenario can fail.
 - The version's last, middle or first number is raised for a fix, new behaviour, or a change users must adapt to (guess).
 
-## Not yet covered
+## Outside the skill
 
-Refreshing borrowed work (#12).
+Borrowed work is refreshed by `scripts/refresh.py` (#12), for every skill.
