@@ -6,7 +6,7 @@
     {
       "name": "black-ai",
       "source": "./categories/ai",
-      "description": "Skills for making and improving agent skills."
+      "description": "Skills for making and improving agent skills, and for carrying work into a fresh session."
     }
   ]
 }
