@@ -4,7 +4,7 @@ A library of [Agent Skills](https://agentskills.io), grouped into categories. Ea
 
 | Category | Plugin | Skills |
 |---|---|---|
-| `ai` | `black-ai` | `blackskills-hello` (placeholder that proves the install works) |
+| `ai` | `black-ai` | `skill-builder` (creates a skill by interviewing you), `blackskills-hello` (placeholder that proves the install works) |
 
 Per agent, use **one** route for a category: a plugin install or the link, not both.
 
@@ -45,7 +45,9 @@ After editing a skill, nothing needs reinstalling: a new session reads the new t
 
 ## Adding a skill
 
-Put it in `categories/<category>/skills/<name>/SKILL.md`. Outside Claude Code there is no prefix, so a name may be used only once across all categories.
+Ask your agent for a new skill, which starts `skill-builder`. Its spec and test scenarios go in `specs/<name>/`, outside the plugin folders, so they are not installed.
+
+By hand, put it in `categories/<category>/skills/<name>/SKILL.md`. Outside Claude Code there is no prefix, so a name may be used only once across all categories.
 
 ```sh
 ./scripts/check.py                      # names are unique and match their folders
