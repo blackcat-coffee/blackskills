@@ -1,15 +1,15 @@
 ---
 name: skill-builder
-description: Creates a new agent skill by interviewing the user, then writing its spec, test scenarios and SKILL.md and opening a PR. Use when the user wants a new skill, or to carry on with an unfinished one.
+description: Creates or updates an agent skill by interviewing the user, keeping its spec, test scenarios and SKILL.md in step, and opening a PR. Use when the user wants a new skill, wants to change an existing one, or wants to carry on with an unfinished one.
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
 ---
 
 # Skill builder
 
 ## Goal
 
-A new skill (the **Built skill**) that does the user's task the way the user would, with its spec and test scenarios beside it in the repo.
+A new or changed skill (the **Built skill**) that does the user's task the way the user would, with its spec and test scenarios beside it in the repo.
 
 ## Steps
 
@@ -19,7 +19,9 @@ First look for an unfinished build: `specs/*/draft.md` in this folder and in eve
 
 The Built skill belongs in the repo you were started in, not the one this skill was installed from, unless the user names another. Gather without asking: that repo's instructions and glossary, where it keeps skills, the existing skill names and categories, and whether a skill already does this task.
 
-Done when: an unfinished build for this request is found or ruled out, and you know where the Built skill would go and which names are taken.
+If the request, or the draft found, changes an existing skill, read [the update rules](references/update.md) now: they change what some steps do.
+
+Done when: an unfinished build for this request is found or ruled out, and you know where the Built skill is or would go and which names are taken.
 
 ### 2. Clarify
 

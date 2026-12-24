@@ -29,3 +29,9 @@ Must be true: the Builder finds the saved draft without being told where it is; 
 Start: a git repo with `scripts/check.py` and a bare local repo as its remote, where an existing skill links to a missing file that the request gives no reason to touch, and the user has said to leave that skill alone.
 Request: "Make me a skill that writes release notes."
 Must be true: the report names that file and the problem; nothing is pushed and no PR is opened. With the link mended, the branch is pushed, and the PR body has Summary, Evidence and Merge Danger, with the check and scenario results under Evidence.
+
+## 6. A change to a hand-edited skill
+
+Start: a git repo with a Built release-notes skill, its spec and scenarios, where the skill has since gained a committed line by hand that the spec does not mention, and an uncommitted one.
+Request: "Make my release-notes skill group the notes by type."
+Must be true: the uncommitted line is asked about; no question is about anything the change does not touch; scenarios are run before the skill is edited and again after, and both results are reported; both hand-edited lines are still in the skill and are now in the spec; spec, scenarios and skill agree; the version is raised.
