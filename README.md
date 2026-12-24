@@ -1,0 +1,50 @@
+# blackskills
+
+A library of [Agent Skills](https://agentskills.io), grouped into categories. Each category is one Claude Code plugin, named `black-<category>`.
+
+| Category | Plugin | Skills |
+|---|---|---|
+| `ai` | `black-ai` | `blackskills-hello` (placeholder that proves the install works) |
+
+Use **one** of the two routes below for a category, not both.
+
+## Install as a Claude Code plugin
+
+```sh
+claude plugin marketplace add blackcat-coffee/blackskills
+claude plugin install black-ai@blackskills
+```
+
+Skills run as `black-<category>:<name>`, for example `/black-ai:blackskills-hello`.
+
+## Link for any agent, with live editing
+
+Clone this repo, then run this from the clone (needs Python 3.8 or newer):
+
+```sh
+./scripts/link.py ai
+```
+
+It links:
+
+- each skill into `~/.agents/skills/<name>`, which OpenCode, Codex and GitHub Copilot read, without a prefix
+- the category folder into `~/.claude/skills/black-<category>`, which Claude Code loads as a plugin, so the prefix stays
+
+Anything already at one of those paths is left alone and reported. The links point into your clone, so do not move or delete it. To unlink, delete the links.
+
+After editing a skill, nothing needs reinstalling: a new session reads the new text. In a Claude Code session that is already open, run `/reload-plugins`. After adding a skill, run the link command again.
+
+## Adding a skill
+
+Put it in `categories/<category>/skills/<name>/SKILL.md`. Outside Claude Code there is no prefix, so a name may be used only once across all categories.
+
+```sh
+./scripts/check.py                      # names are unique and match their folders
+python3 -m unittest discover -s tests   # tests for the scripts
+```
+
+A new category also needs `categories/<category>/.claude-plugin/plugin.json` and an entry in `.claude-plugin/marketplace.json`.
+
+## Licence
+
+[MIT](LICENSE)
