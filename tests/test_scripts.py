@@ -8,6 +8,39 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 
+BODY = """# Test
+
+## Goal
+
+A result.
+
+## Steps
+
+### 1. Look
+
+Done when: seen.
+
+### 2. Clarify
+
+Done when: asked.
+
+### 3. Do
+
+Done when: done.
+
+### 4. Check
+
+Done when: proven.
+
+### 5. Report
+
+Done when: answered.
+
+## Rules
+
+- One.
+"""
+
 
 class LibraryTest(unittest.TestCase):
     """Runs the commands against a throwaway library and home folder."""
@@ -21,12 +54,12 @@ class LibraryTest(unittest.TestCase):
         self.home.mkdir()
         shutil.copytree(SCRIPTS, self.repo / "scripts")
 
-    def add_skill(self, category, name, front_name=None):
+    def add_skill(self, category, name, front_name=None, front=None, body=BODY):
         folder = self.repo / "categories" / category / "skills" / name
         folder.mkdir(parents=True)
-        (folder / "SKILL.md").write_text(
-            f"---\nname: {front_name or name}\ndescription: Test.\n---\n\nBody.\n"
-        )
+        if front is None:
+            front = f'name: {front_name or name}\ndescription: Test.\nmetadata:\n  version: "1.0.0"'
+        (folder / "SKILL.md").write_text(f"---\n{front}\n---\n\n{body}")
         return folder
 
     def run_script(self, script, *args):
@@ -168,6 +201,97 @@ class CheckTest(LibraryTest):
 
         self.assertEqual(result.returncode, 1)
         self.assertEqual(list(self.home.iterdir()), [])
+
+    def assert_fails(self, *expected):
+        result = self.run_script("check.py")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        for text in expected:
+            self.assertIn(text, result.stderr)
+
+    def test_rejects_front_matter_without_a_description_or_version(self):
+        self.add_skill("ai", "alpha", front="name: alpha")
+
+        self.assert_fails("skills/alpha/SKILL.md", "description", "metadata.version")
+
+    def test_rejects_an_unquoted_description_that_is_not_yaml(self):
+        front = 'name: alpha\ndescription: Does this: that.\nmetadata:\n  version: "1.0.0"'
+        self.add_skill("ai", "alpha", front=front)
+
+        self.assert_fails("skills/alpha/SKILL.md", "quote")
+
+    def test_rejects_a_link_to_a_file_that_is_not_there(self):
+        folder = self.add_skill("ai", "alpha")
+        (folder / "references").mkdir()
+        (folder / "references/more.md").write_text("See [the rules](rules.md#top).\n")
+
+        self.assert_fails("skills/alpha/references/more.md", "rules.md")
+
+    def test_rejects_a_link_out_of_the_skill_folder(self):
+        self.add_skill("ai", "beta")
+        self.add_skill("ai", "alpha", body=BODY + "\n[beta](../beta/SKILL.md)\n")
+
+        self.assert_fails("skills/alpha/SKILL.md", "../beta/SKILL.md", "outside")
+
+    def test_ignores_web_links_anchors_and_examples_in_code(self):
+        examples = "[web](https://example.com) [here](#goal) `[a](no.md)`\n\n```\n[b](no.md)\n```\n"
+        self.add_skill("ai", "alpha", body=BODY + examples)
+
+        result = self.run_script("check.py")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def add_borrowed(self, credit, notices=("LICENSE",), where="references/someone"):
+        folder = self.add_skill("ai", "alpha") / where
+        folder.mkdir(parents=True)
+        (folder / "borrowed.md").write_text(f"---\n{credit}\n---\n\nBorrowed.\n")
+        for notice in notices:
+            (folder / notice).write_text("MIT License\n")
+
+    def test_accepts_borrowed_work_with_its_credit_and_notices(self):
+        credit = "source:\n  - https://x/a\ncommit: abc\nlicence: MIT, see LICENSE and LICENSE-other in this folder"
+        self.add_borrowed(credit, notices=("LICENSE", "LICENSE-other"))
+
+        result = self.run_script("check.py")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_rejects_borrowed_work_without_its_credit(self):
+        self.add_borrowed("title: Borrowed")
+
+        self.assert_fails("references/someone/borrowed.md", "source", "commit", "licence")
+
+    def test_rejects_a_missing_licence_notice(self):
+        credit = "source: https://x/a\ncommit: abc\nlicence: MIT, see LICENSE and LICENSE-other in this folder"
+        self.add_borrowed(credit)
+
+        self.assert_fails("references/someone/borrowed.md", "LICENSE-other")
+
+    def test_rejects_a_licence_line_that_names_no_notice(self):
+        self.add_borrowed("source: https://x/a\ncommit: abc\nlicence: MIT")
+
+        self.assert_fails("references/someone/borrowed.md", "notice")
+
+    def test_checks_a_credit_wherever_the_file_is(self):
+        self.add_borrowed("source: https://x/a", where="extra")
+
+        self.assert_fails("extra/borrowed.md", "commit", "licence")
+
+    def test_rejects_a_skill_without_the_template_parts(self):
+        self.add_skill("ai", "alpha", body="# Alpha\n\nDo it.\n")
+
+        self.assert_fails("skills/alpha/SKILL.md", "## Goal", "### 5. Report", "## Rules")
+
+    def test_rejects_template_parts_out_of_order(self):
+        body = BODY.replace("## Goal\n\nA result.\n\n", "") + "\n## Goal\n\nA result.\n"
+        self.add_skill("ai", "alpha", body=body)
+
+        self.assert_fails("skills/alpha/SKILL.md", "in this order")
+
+    def test_rejects_a_step_without_a_done_when_line(self):
+        self.add_skill("ai", "alpha", body=BODY.replace("Done when: asked.", "Ask."))
+
+        self.assert_fails("skills/alpha/SKILL.md", "### 2. Clarify", "Done when")
 
 
 if __name__ == "__main__":

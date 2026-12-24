@@ -1,8 +1,8 @@
 ---
 name: skill-builder
-description: Creates a new agent skill by interviewing the user, then writing its spec, test scenarios and SKILL.md. Use when the user wants a new skill, or to carry on with an unfinished one.
+description: Creates a new agent skill by interviewing the user, then writing its spec, test scenarios and SKILL.md and opening a PR. Use when the user wants a new skill, or to carry on with an unfinished one.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # Skill builder
@@ -25,7 +25,7 @@ Done when: an unfinished build for this request is found or ruled out, and you k
 
 Run [the interview](references/interview.md), keeping [the draft](references/draft.md). Then settle what is still open: the name, the category if the repo has them, and whether the agent may start the skill on its own.
 
-Finish with a summary of what the skill does and how, step by step. End it by saying that a yes also asks you to start one sub-agent on a small model for the review, and ask the user to confirm. Record in the draft that it was confirmed, review sub-agent included.
+Finish with a summary of what the skill does and how, step by step. End it by saying that a yes also asks you to start one sub-agent on a small model for the review, and to push the branch and open a PR once the checks pass, and ask the user to confirm. Record in the draft that it was confirmed, review sub-agent and PR included.
 
 Done when: no step or decision point is open to two readings, and the user has confirmed the summary.
 
@@ -44,7 +44,7 @@ Done when: spec, scenarios and skill exist in the worktree, and every decision i
 
 ### 4. Check
 
-Run the repo's skill checks and tests, if it has any.
+Run the repo's skill checks and tests, if it has any; in a repo with `scripts/check.py`, that command checks every skill's mechanical rules.
 
 Then review every Built skill, text-only ones too, with [the code review](references/mattpocock/code-review.md):
 
@@ -58,11 +58,17 @@ Fix the findings, or say why one stands. Then run each scenario once on the Buil
 
 Fix what fails and run that scenario again.
 
+Run the checks and tests once more after the last fix.
+
 Done when: the checks pass, every review finding is fixed or answered, and every scenario has a recorded result.
 
 ### 5. Report
 
-Answer first: what was built, and passed or failed per scenario with what happened. Then any review findings left standing, the worktree path and the guesses still unproven. Commit on the worktree's branch, without the draft, and ask: yes, no or change? On yes, delete `specs/<name>/draft.md`: the spec replaces it.
+Commit on the worktree's branch, without the draft. A check or test that still fails stops here: push nothing and open no PR, and report the file and the problem it names.
+
+Otherwise push the branch and open a PR, its body written as [the PR body rules](references/mattpocock/pr.md) say. Its Evidence section shows each check and test command with its result, and each scenario with passed or failed and what happened. Where there is no remote or no way to open a PR, put the body in the report instead.
+
+Answer first: what was built, and passed or failed per scenario with what happened. Then the PR's link, any review findings left standing, the worktree path and the guesses still unproven. Ask: yes, no or change? After a change, check again before pushing, and bring the PR body up to date. On yes, delete `specs/<name>/draft.md`: the spec replaces it.
 
 Done when: the user has answered.
 
