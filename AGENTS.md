@@ -19,3 +19,5 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. Read `docs/agent
 ## Worktrees
 
 Always work in a git worktree under `.worktrees/`. The main checkout stays on `main`.
+
+After merging a PR, remove its worktree and delete its branch, locally and on the remote, without asking. If there is uncommitted or unmerged work, stop and ask.
