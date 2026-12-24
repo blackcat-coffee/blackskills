@@ -8,6 +8,7 @@ Tested 2026-12-24 with Claude Code 2.1.357 and OpenCode 2.6.7 (`deepseek-v4.1-fl
 |---|---|
 | Linked category in Claude Code | Skill listed and run as `black-ai:blackskills-hello` |
 | Linked skill in OpenCode | Loaded and run as `blackskills-hello` |
+| Both links present, OpenCode asked to list the skill | Listed once, from `~/.agents/skills` (the model's own report) |
 | Edit, then a new session (both agents) | New text used, nothing reinstalled |
 | Edit during an open interactive Claude Code session | **Old text**, also after `/clear`; new text after `/reload-plugins` |
 | Plugin installed from a local marketplace | Run as `black-ai:blackskills-hello` |

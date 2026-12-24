@@ -30,7 +30,7 @@ It links:
 - each skill into `~/.agents/skills/<name>`, which OpenCode, Codex and GitHub Copilot read, without a prefix
 - the category folder into `~/.claude/skills/black-<category>`, which Claude Code loads as a plugin, so the prefix stays
 
-Anything already at one of those paths is left alone and reported. The links point into your clone, so do not move or delete it. To unlink, delete the links.
+Anything already at one of those paths is left alone and reported. If both skill folders are the same folder, only the skills are linked, so Claude Code shows them without the prefix. The links point into your clone, so do not move or delete it. To unlink, delete the links.
 
 After editing a skill, nothing needs reinstalling: a new session reads the new text. In a Claude Code session that is already open, run `/reload-plugins`. After adding a skill, run the link command again.
 

@@ -4,20 +4,22 @@
 import sys
 from pathlib import Path
 
-from check import name_problems
-
-REPO = Path(__file__).resolve().parent.parent
+from check import REPO, name_problems, skill_folders
 
 
 def link(target, source):
     """Make target a link to source. Returns False if something else is there."""
-    if target.is_symlink() and target.resolve() == source:
-        return True
-    if target.exists() or target.is_symlink():
-        print(f"skipped, already there: {target}", file=sys.stderr)
+    try:
+        if target.is_symlink() and target.resolve() == source.resolve():
+            return True
+        if target.exists() or target.is_symlink():
+            print(f"skipped, already there: {target}", file=sys.stderr)
+            return False
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.symlink_to(source)
+    except OSError as error:
+        print(f"could not link {target}: {error.strerror}", file=sys.stderr)
         return False
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.symlink_to(source)
     print(f"linked {target}")
     return True
 
@@ -31,11 +33,14 @@ def main(args):
         return 1
     category = args[0]
     folder = REPO / "categories" / category
-    linked = [
-        link(Path.home() / ".agents/skills" / skill.name, skill)
-        for skill in sorted((folder / "skills").iterdir())
-    ]
-    linked.append(link(Path.home() / ".claude/skills" / f"black-{category}", folder))
+    agents = Path.home() / ".agents/skills"
+    claude = Path.home() / ".claude/skills"
+    linked = [link(agents / skill.name, skill) for skill in skill_folders(category)]
+    if claude.exists() and agents.exists() and claude.samefile(agents):
+        # The plugin beside the skills would list each of them twice.
+        print(f"{claude} is {agents}: skills run without the black-{category}: prefix")
+    else:
+        linked.append(link(claude / f"black-{category}", folder))
     return 0 if all(linked) else 1
 
 
