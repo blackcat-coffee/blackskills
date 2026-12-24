@@ -13,7 +13,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 START, END = "<!-- nav -->", "<!-- /nav -->"
-NAV = re.compile(rf"{START}\n.*?{END}\n", re.DOTALL)
+NAV = re.compile(rf"{START}\n.*?{END}\n?", re.DOTALL)
 
 
 def read(page):
@@ -29,7 +29,7 @@ def prose(text):
 def links(page):
     """The files a page links to outside its navigation, as (target, path)."""
     found = []
-    for target in re.findall(r"\]\(([^)\s]+)\)", prose(NAV.sub("", read(page)))):
+    for target in re.findall(r"\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)", prose(NAV.sub("", read(page)))):
         if not re.match(r"[a-z][a-z0-9+.-]*:|#", target):
             found.append((target, Path(os.path.normpath(page.parent / unquote(target.split("#")[0])))))
     return found

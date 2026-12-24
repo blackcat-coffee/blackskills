@@ -28,7 +28,7 @@ These replace the numbered list, apart from working in the worktree:
 5. Raise `metadata.version`: the last number for a fix, the middle one for new behaviour, the first where users of the skill must do something differently.
 6. Where the change calls for them, apply the list's items on scripts, sub-issues, documentation and whatever else the repo needs.
 
-Done when: spec, scenarios and skill agree, the version is raised, and every scenario has a "before" result.
+Done when: spec, scenarios, skill and documentation agree, the version is raised, and every scenario has a "before" result.
 
 ## Check and Report
 

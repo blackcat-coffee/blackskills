@@ -60,7 +60,7 @@ Done when: spec, scenarios, skill and documentation exist in the worktree, and e
 
 ### 4. Check
 
-Run the repo's skill checks and tests, if it has any; in a repo with `scripts/check.py`, that command checks every skill's mechanical rules. Run the documentation check too.
+Run the repo's skill checks and tests, if it has any; in a repo with `scripts/check.py`, that command checks every skill's mechanical rules. Where the documentation has the Builder's shape, run `python3 <this skill's folder>/scripts/docs.py --check <documentation folder>` too.
 
 Then review every Built skill, text-only ones too, with [the code review](references/mattpocock/code-review.md):
 

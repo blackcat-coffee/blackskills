@@ -61,6 +61,14 @@ class Docs(unittest.TestCase):
         self.assertIn("lost.md: not linked", result.stderr)
         self.assertNotIn("nor.md", result.stderr)
 
+    def test_titled_link_is_checked_and_navigation_at_the_end_is_not_doubled(self):
+        self.page("two/README.md", '# Two\n\n[gone](gone.md "Gone")\n')
+        run(self.folder)
+        self.page("two/README.md", self.text("two/README.md").rstrip("\n"))
+        result = run(self.folder)
+        self.assertIn("missing file: gone.md", result.stderr)
+        self.assertEqual(self.text("two/README.md").count("<!-- nav -->"), 2)
+
     def test_the_library_documentation_is_up_to_date(self):
         result = run(REPO / "docs/skills", "--check")
         self.assertEqual(result.returncode, 0, result.stderr)
