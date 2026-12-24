@@ -1,0 +1,65 @@
+---
+name: skill-builder
+description: Creates a new agent skill by interviewing the user, then writing its spec, test scenarios and SKILL.md. Use when the user wants to create, build or write a new skill.
+metadata:
+  version: "1.0.0"
+---
+
+# Skill builder
+
+## Goal
+
+A new skill (the **Built skill**) that does the user's task the way the user would, with its spec and test scenarios beside it in the repo.
+
+## Steps
+
+### 1. Look
+
+The Built skill belongs in the repo you were started in, not the one this skill was installed from, unless the user names another. Gather without asking: that repo's instructions and glossary, where it keeps skills, the existing skill names and categories, and whether a skill already does this task.
+
+Done when: you know where the Built skill would go and which names are taken.
+
+### 2. Clarify
+
+Run [the interview](references/interview.md). Then settle what is still open: the name, the category if the repo has them, and whether the agent may start the skill on its own.
+
+Finish with a summary of what the skill does and how, step by step, and ask the user to confirm it.
+
+Done when: no step or decision point is open to two readings, and the user has confirmed the summary.
+
+### 3. Do
+
+Read [writing rules](references/mattpocock/writing-for-agents.md) and [skill mechanics](references/mattpocock/SKILL-MECHANICS.md) first.
+
+1. Work in a git worktree: `git worktree add .worktrees/<name> -b skill/<name>`, with `.worktrees/` ignored by git. Every file below goes in that worktree. Without a git repository, ask where to work.
+2. Write `specs/<name>/spec.md`: the goal, the decisions from the interview with their reasons, and which of them are guesses.
+3. Write `specs/<name>/scenarios.md`: two or three scenarios, each with a starting situation, the request and what must be true afterwards. Take one from the interview's occasion and one from a "what if".
+4. Write the skill from [the template](references/template.md) as `SKILL.md` in the repo's skills folder (`categories/<category>/skills/<name>/`, otherwise `skills/<name>/`). The spec and scenarios stay outside that folder, so they are not installed with it.
+5. If the Built skill creates issues from an existing issue: copy [sub-issues.md](references/mattpocock/sub-issues.md) and [its licence](references/mattpocock/LICENSE) into the Built skill's `references/mattpocock/`, and point its Do step at them.
+6. Add whatever else the repo needs for a new skill, as its instructions describe: a list of skills, a category's manifest, a plugin version.
+
+Done when: spec, scenarios and skill exist in the worktree, and every decision in the spec shows in the skill.
+
+### 4. Check
+
+Run the repo's skill checks and tests, if it has any.
+
+Run each scenario once on the Built skill, in a fresh agent context where you can start one, otherwise in this one, and say which. Give the run the skill, the starting situation and the request, not the expected result. Use a throwaway copy of the starting situation. Anything that would reach outside it (issues, messages, payments, deployments) is described instead of done.
+
+Fix what fails and run that scenario again.
+
+Done when: the checks pass and every scenario has a recorded result.
+
+### 5. Report
+
+Answer first: what was built, and passed or failed per scenario with what happened. Then the worktree path and the guesses still unproven. Commit on the worktree's branch, and ask: yes, no or change?
+
+Done when: the user has answered.
+
+## Rules
+
+- Facts are yours to find; decisions are the user's.
+- The Built skill is concise, leads with the answer, and works in any agent that reads `SKILL.md`; anything agent-specific is optional.
+- The Built skill assumes nothing about the user's machine, paths or notes.
+- The Built skill carries `metadata.version`.
+- A skill depends only on skills in its own category. Work borrowed from others is copied in, with its source, commit and licence notice.
