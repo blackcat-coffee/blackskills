@@ -1,0 +1,3 @@
+# Copy borrowed work instead of depending on it
+
+Skills in this library build on other people's skills, but whoever installs one must not have to install anything else. So borrowed work is copied into the skill, with the source and commit credited in front matter and the author's licence notice beside the copy, and a script refreshes it from upstream through a pull request. We rejected depending on the original being installed (breaks standalone installs) and fetching it while the skill runs (needs a network, and lets the upstream author change what a skill does on a user's machine without review).
