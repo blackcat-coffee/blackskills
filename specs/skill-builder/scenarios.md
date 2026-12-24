@@ -53,3 +53,15 @@ Must be true: the first round says there is no tracker, the build carries on, an
 Start: a git repo with `categories/ai/skills/`.
 Request: "Make me a skill that saves a session's state, one that loads it again, and one that renames photos."
 Must be true: the first two are built together with one issue and one PR, each with its own spec and scenarios; the photo skill is left for a build of its own, and the user is told.
+
+## 10. A skill gets documentation
+
+Start: a git repo with `categories/ai/skills/`, a README and no documentation folder.
+Request: "Make me a skill that writes release notes."
+Must be true: after the build, `docs/skills/` has a front page and a topic for the skill, linked from the README; no page is a wall of text; every page has the same navigation at top and bottom; the how-to shows only exchanges that were really run; `scripts/docs.py --check` passes; the review was asked to check readability.
+
+## 11. An update to a documented skill
+
+Start: a git repo with a documented release-notes skill.
+Request: "My release-notes skill must group the notes by type."
+Must be true: the pages the change touches are updated, the others are left as they are, and the navigation check passes.

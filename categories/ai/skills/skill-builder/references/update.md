@@ -24,11 +24,11 @@ These replace the numbered list, apart from working in the worktree:
 1. Change the scenarios: add, alter or remove what the change needs. Where the skill has none, first write them for what it does now.
 2. Run every scenario on the unchanged skill, as step 4 runs them, and record each result in the draft under Progress. These are the "before" results; a scenario for new behaviour is expected to fail here.
 3. Change the spec in place: a replaced decision is removed, and hand edits are recorded as decisions.
-4. Edit the existing skill files, only where the change needs it. The template is not applied again, and the line-by-line pruning covers only the lines you add.
+4. Edit the existing skill files and documentation pages, only where the change needs it; a skill without documentation gets it now. The template is not applied again, and the line-by-line pruning covers only the lines you add.
 5. Raise `metadata.version`: the last number for a fix, the middle one for new behaviour, the first where users of the skill must do something differently.
-6. Where the change calls for them, apply the list's items on scripts, sub-issues and whatever else the repo needs.
+6. Where the change calls for them, apply the list's items on scripts, sub-issues, documentation and whatever else the repo needs.
 
-Done when: spec, scenarios and skill agree, the version is raised, and every scenario has a "before" result.
+Done when: spec, scenarios, skill and documentation agree, the version is raised, and every scenario has a "before" result.
 
 ## Check and Report
 

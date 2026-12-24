@@ -8,6 +8,8 @@ A library of [Agent Skills](https://agentskills.io), grouped into categories. Ea
 
 Per agent, use **one** route for a category: a plugin install or the link, not both.
 
+**[Read the documentation](docs/skills/README.md)** for what each skill does and how to use it.
+
 ## Install as a Claude Code plugin
 
 ```sh
