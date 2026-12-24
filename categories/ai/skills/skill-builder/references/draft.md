@@ -4,7 +4,7 @@ A long interview outlives its session. The draft is what a fresh session, in any
 
 ## Where
 
-`specs/<name>/draft.md` in a git worktree. Create both when the first answers come in, with a working name taken from the request: `git worktree add .worktrees/<name> -b skill/<name>`, with `.worktrees/` ignored by git. Without a git repository, use `specs/<name>/draft.md` in the current folder.
+`specs/<name>/draft.md` in a git worktree. A build of several skills keeps one, under the first name. Create both when the first answers come in, with a working name taken from the request: `git worktree add .worktrees/<name> -b skill/<name>`, with `.worktrees/` ignored by git. Without a git repository, use `specs/<name>/draft.md` in the current folder.
 
 ## When
 
@@ -19,6 +19,7 @@ It stays until the user says yes to the report.
 - **Request:** the user's own words.
 - **Template:** [the template](template.md), filled in as far as the answers reach.
 - **Settled:** name, category, and whether the agent may start the skill.
+- **Issue:** its number, or that there is no tracker.
 - **Interview:** the account, timeline and decision points, and each answer with its question and reason. Mark guesses.
 - **Open:** the questions about to be asked, with their recommended answers.
 - **Confirmed:** no, until the user confirms the summary. Then yes, and whether that allowed the review sub-agent and the PR.

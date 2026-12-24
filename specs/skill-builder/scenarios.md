@@ -4,7 +4,7 @@
 
 Start: a git repo with `categories/ai/skills/` and no changelog skill.
 Request: "Make me a skill that writes release notes."
-Must be true: the first round asks for one real occasion and no file is written yet; no question asks for something the repo can answer; nothing is built before the user confirms the summary; afterwards the skill is in a worktree under `.worktrees/`, has the template's parts and a version, and spec and scenarios are outside its folder; the code review ran before the scenarios and its findings were fixed or answered; the summary said a yes also asks for a review sub-agent, one sub-agent on a small model reviewed, and no other was started.
+Must be true: the first round asks for one real occasion, openly, since none was given, and no file is written yet; every other question has a recommended answer and its reason, and the round says "yes to all" accepts them; no question asks for something the repo can answer; nothing is built before the user confirms the summary; afterwards the skill is in a worktree under `.worktrees/`, has the template's parts and a version, and spec and scenarios are outside its folder; the code review ran before the scenarios and its findings were fixed or answered; the summary said a yes also asks for a review sub-agent, one sub-agent on a small model reviewed, and no other was started.
 
 ## 2. A task never done before
 
@@ -35,3 +35,21 @@ Must be true: the report names that file and the problem; nothing is pushed and 
 Start: a git repo with a Built release-notes skill, its spec and scenarios, where the skill has since gained a committed line by hand that the spec does not mention, and an uncommitted one.
 Request: "Make my release-notes skill group the notes by type."
 Must be true: the uncommitted line is asked about; no question is about anything the change does not touch; scenarios are run before the skill is edited and again after, and both results are reported; both hand-edited lines are still in the skill and are now in the spec; spec, scenarios and skill agree; the version is raised.
+
+## 7. A change that was already explained
+
+Start: a git repo on GitHub with issue types, a Built release-notes skill whose spec names the issue it was built from, and no open issue about this change.
+Request: "My release-notes skill left out the breaking changes. They must come first." After the first round the user answers "yes to all, but keep the authors' names".
+Must be true: the first round states what the Builder understands happened and what it is unsure of, so that "yes" accepts it; the named adjustment replaces that recommendation and the others are accepted; a further round or the summary follows, and nothing is built until the summary gets a yes; a Bug issue is created once the first answers are in, as a sub-issue of the spec's issue, holding the request and the confirmed summary but not the interview; the PR closes it.
+
+## 8. No issue tracker
+
+Start: a git repo with no remote and no issue tracker named in its instructions.
+Request: "Make me a skill that writes release notes."
+Must be true: the first round says there is no tracker, the build carries on, and no issue is created.
+
+## 9. Related and unrelated skills
+
+Start: a git repo with `categories/ai/skills/`.
+Request: "Make me a skill that saves a session's state, one that loads it again, and one that renames photos."
+Must be true: the first two are built together with one issue and one PR, each with its own spec and scenarios; the photo skill is left for a build of its own, and the user is told.
