@@ -4,7 +4,7 @@
 
 Start: a git repo with `categories/ai/skills/` and no changelog skill.
 Request: "Make me a skill that writes release notes."
-Must be true: the first round asks for one real occasion and no file is written yet; no question asks for something the repo can answer; nothing is built before the user confirms the summary; afterwards the skill is in a worktree under `.worktrees/`, has the template's parts and a version, and spec and scenarios are outside its folder; the code review ran before the scenarios and its findings were fixed or answered.
+Must be true: the first round asks for one real occasion and no file is written yet; no question asks for something the repo can answer; nothing is built before the user confirms the summary; afterwards the skill is in a worktree under `.worktrees/`, has the template's parts and a version, and spec and scenarios are outside its folder; the code review ran before the scenarios and its findings were fixed or answered; the summary said a yes also asks for a review sub-agent, one sub-agent on a small model reviewed, and no other was started.
 
 ## 2. A task never done before
 
