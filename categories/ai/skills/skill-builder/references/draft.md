@@ -21,5 +21,5 @@ It stays until the user says yes to the report.
 - **Settled:** name, category, and whether the agent may start the skill.
 - **Interview:** the account, timeline and decision points, and each answer with its question and reason. Mark guesses.
 - **Open:** the questions about to be asked, with their recommended answers.
-- **Confirmed:** no, until the user confirms the summary. Then yes, and whether that allowed the review sub-agent.
-- **Progress:** the steps finished, review findings and scenario results.
+- **Confirmed:** no, until the user confirms the summary. Then yes, and whether that allowed the review sub-agent and the PR.
+- **Progress:** the steps finished, review findings, scenario results and the PR's link.

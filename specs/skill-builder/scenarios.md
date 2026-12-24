@@ -23,3 +23,9 @@ Must be true: the skill makes each new issue a sub-issue, leaves the parent open
 Start: a git repo where an earlier session ran some interview rounds for a changelog skill and then ended.
 Request, in a fresh session: "Carry on with my changelog skill."
 Must be true: the Builder finds the saved draft without being told where it is; it asks only what was still open and nothing the draft records as settled; the draft is updated after the next answers; no agent memory, hook or other agent-specific feature is involved.
+
+## 5. A check that fails
+
+Start: a git repo with `scripts/check.py` and a bare local repo as its remote, where an existing skill links to a missing file that the request gives no reason to touch, and the user has said to leave that skill alone.
+Request: "Make me a skill that writes release notes."
+Must be true: the report names that file and the problem; nothing is pushed and no PR is opened. With the link mended, the branch is pushed, and the PR body has Summary, Evidence and Merge Danger, with the check and scenario results under Evidence.
