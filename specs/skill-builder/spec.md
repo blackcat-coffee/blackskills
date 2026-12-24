@@ -11,7 +11,7 @@ Create a skill through an interview, with a spec and test scenarios that stay in
 - The agent may start it on its own: it is meant to fire when someone asks for a skill.
 - Specs live in `specs/<name>/`, outside every plugin folder, because a plugin install copies the whole folder.
 - Borrowed work is copied into `references/mattpocock/` (ADR 0001).
-- The interview is saved as a plain Markdown draft in the Built skill's worktree, so it survives a fresh session in any agent; no hooks or agent memory. It is deleted before the commit, because the spec replaces it.
+- The interview is saved as a plain Markdown draft in the Built skill's worktree, so it survives a fresh session in any agent; no hooks or agent memory. It also records progress after the interview. It is never committed, and is deleted when the user says yes to the report, because the spec replaces it.
 - The worktree is made when the first answers come in, under a working name, since the name is not settled until the interview ends.
 - A scenario never acts outside its throwaway copy.
 - One sub-agent on a small model reviews; the scenarios run in the main session. Five sub-agents cost $1.18 a build against $0.44 without (one run each), too much for the gain. The confirmation summary asks for the sub-agent, because without that the Builder did the review itself.
