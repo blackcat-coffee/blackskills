@@ -2,7 +2,7 @@
 
 Cognitive Task Analysis with the Critical Decision Method (Klein, Calderwood and MacGregor, 1989): people describe one concrete occasion better than general rules. Ask in rounds as in [mattpocock/grilling.md](mattpocock/grilling.md). Look facts up yourself; a sub-agent for that is optional.
 
-Every question, whatever its kind, carries a recommended answer and the reason for it, so that "yes" accepts it. Where you have nothing to base one on, ask openly; never make one up.
+Every question, whatever its kind, carries a recommended answer, with the reason for it under the `➡️` line, so that "yes" accepts it. Where you have nothing to base one on, ask openly; never make one up.
 
 End each round with: reply "yes to all" to accept every recommendation above, or name the numbers to change. It covers that round only. Rounds go on until you are certain.
 

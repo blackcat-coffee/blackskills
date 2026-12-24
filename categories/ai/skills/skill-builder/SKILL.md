@@ -25,7 +25,7 @@ Done when: an unfinished build for this request is found or ruled out, and you k
 
 ### 2. Clarify
 
-Run [the interview](references/interview.md), keeping [the draft](references/draft.md). Then settle what is still open: the name, the category if the repo has them, and whether the agent may start the skill on its own.
+Run [the interview](references/interview.md), keeping [the draft](references/draft.md). Then settle what is still open: the name, the category if the repo has them, and whether the agent may start the skill on its own, each with a recommended answer and reason.
 
 One build covers several skills only when they are closely related, such as one needing the other: one interview, draft, issue and PR. Leave unrelated ones for builds of their own, and say so.
 
@@ -36,8 +36,8 @@ Finish with a summary of what the skill does and how, step by step. End it by sa
 Where the repo has an issue tracker, every build has an issue. Where it has none, say so in the first round and carry on.
 
 - Use the open issue that reports this request. Otherwise create one when the first answers arrive, holding the request: never the interview's account, because an issue may be public.
-- Its type: Feature for a new skill, Bug for an update that fixes wrong behaviour, Task for any other change. A tracker without types gets the label `enhancement` or `bug`.
-- An update's new issue is a sub-issue of the issue its spec names as source, as [sub-issues.md](references/mattpocock/sub-issues.md) says.
+- Its type: Feature for a new skill, Bug for an update that fixes wrong behaviour, Task for any other change. Where the tracker has no types, label a Feature `enhancement` and a Bug `bug`.
+- An update's new issue is a sub-issue of the issue the skill was first built from, the first its spec names as source, as [sub-issues.md](references/mattpocock/sub-issues.md) says.
 - Add the confirmed summary to it.
 
 Done when: no step or decision point is open to two readings, the user has confirmed the summary, and the issue holds it or there is no tracker.
