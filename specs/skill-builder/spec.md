@@ -2,7 +2,7 @@
 
 ## Goal
 
-Create a skill through an interview, with a spec and test scenarios that stay in the repo. Source: issues #2, #7, #8 and #9.
+Create a skill through an interview, with a spec and test scenarios that stay in the repo. Source: issues #2, #7, #8, #9 and #10.
 
 ## Decisions
 
@@ -23,6 +23,7 @@ Create a skill through an interview, with a spec and test scenarios that stay in
 - The agent the session runs in counts, never a count of characters: the input tokens it reports for the text, minus those for an empty one, with tools off. It needs no API key. Testing with local models is out of scope. Being about 100 tokens off is fine.
 - Text is sent in pieces of 6000 characters, because a local model with a small context window cuts off more without saying so.
 - Claude Code and OpenCode are covered. Copilot is not: it could not be tried (monthly limit reached).
+- Counting stops after 90 seconds or the first failure, so it cannot outlast an agent's shell timeout. `@` is rewritten before sending, because Claude Code would otherwise read and send the file it names.
 
 ## Not yet covered
 

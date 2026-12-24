@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -541,6 +542,40 @@ class SizeTest(LibraryTest):
         (folder / "references/locked.txt").chmod(0)
 
         self.report(CLAUDECODE="1")
+
+    def test_an_unexpected_reply_does_not_fail_the_check(self):
+        self.add_sized()
+        self.fake("claude", 'print("[]")')
+
+        self.assertIn("did not answer", self.report(CLAUDECODE="1"))
+
+    def test_stops_counting_when_its_time_is_up(self):
+        self.add_sized()
+        self.fake("claude", "import time; time.sleep(20)")
+        start = time.monotonic()
+
+        out = self.report("--seconds", "1", CLAUDECODE="1")
+
+        self.assertIn("did not answer", out)
+        self.assertLess(time.monotonic() - start, 10)
+
+    def test_stops_asking_after_the_first_failure(self):
+        self.add_sized()
+        # Answers for the empty text only.
+        self.fake("opencode", f"if len(text.split()) > 12: sys.exit(1)\n{REPLIES['opencode']}")
+
+        out = self.report(OPENCODE="1")
+
+        self.assertIn("main file ?", out)
+        self.assertEqual(len(self.calls()), 2)
+
+    def test_a_file_mention_in_a_skill_is_never_sent_as_one(self):
+        folder = self.add_sized()
+        (folder / "references/more.md").write_text("see @/etc/hostname and @~/notes.md")
+
+        self.report(CLAUDECODE="1")
+
+        self.assertNotIn("@", "".join(call["stdin"] for call in self.calls()))
 
 
 if __name__ == "__main__":
