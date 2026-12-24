@@ -16,11 +16,10 @@ Create a skill through an interview, with a spec and test scenarios that stay in
 - A scenario never acts outside its throwaway copy.
 - One sub-agent on a small model reviews; the scenarios run in the main session. Five sub-agents cost $1.18 a build against $0.44 without (one run each), too much for the gain. The confirmation summary asks for the sub-agent, because without that the Builder did the review itself.
 - Every Built skill gets the two-axis code review, text-only ones too: on the Builder itself it found broken links and contradictions that the checks and tests missed. It runs before the scenarios, so they test the final text.
-
-- `scripts/check.py` checks the mechanical rules of every skill, with no exemptions. A borrowed file is one with a `source:`, or in `references/<owner>/`; its `licence:` line names the notice files beside it. A link must stay inside its skill folder, because skills are linked one folder at a time.
+- `scripts/check.py` checks the mechanical rules of every skill, with no exemptions. A borrowed file is one with a `source:`, or in `references/<owner>/`; its `licence:` line names the notice files beside it. A link must stay inside its skill folder, because skills are linked one folder at a time. The template's `##` and `###` headings are the only ones allowed; anything finer goes under `####`.
 - The PR is opened after the checks pass and before the user's yes, so there is something to say yes to; merging stays the user's. The confirmation summary asks for it, as for the sub-agent (a guess: unproven that the agent then pushes without asking again).
 - A failed check or test stops the PR. A scenario that still fails does not; the Evidence section shows it.
 
 ## Not yet covered
 
-token size (#10), updating a skill (#11), refreshing borrowed work (#12).
+Token size (#10), updating a skill (#11), refreshing borrowed work (#12).

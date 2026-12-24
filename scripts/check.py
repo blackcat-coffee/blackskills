@@ -5,6 +5,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -19,7 +20,7 @@ TEMPLATE = ["## Goal", "## Steps", *STEPS, "## Rules"]
 
 
 def read(path):
-    return path.read_text("utf-8-sig")
+    return path.read_text("utf-8-sig", errors="replace")
 
 
 def front_matter(text):
@@ -28,33 +29,70 @@ def front_matter(text):
     return (match[1], text[match.end():]) if match else ("", text)
 
 
+def fields(front):
+    """Each top-level key's inline value and the indented lines under it."""
+    found, lines = {}, []
+    for line in front.splitlines():
+        if key := re.match(r"([\w-]+):(.*)", line):
+            lines = []
+            found[key[1]] = (key[2].strip(), lines)
+        else:
+            lines.append(line)
+    return found
+
+
+def description_problem(inline, lines):
+    block = inline.startswith((">", "|"))
+    value = " ".join(line.strip() for line in ([] if block else [inline]) + lines).strip()
+    if not value.strip("\"' "):
+        return "front matter needs a description"
+    if block:
+        return None
+    if value[0] in "\"'":
+        return None if value[1:].endswith(value[0]) else "the description's quote is not closed"
+    if re.search(r":(\s|$)| #", value):
+        return "quote the description: `: ` or ` #` in it breaks the YAML"
+    return None
+
+
+def has_version(lines):
+    """A non-empty `version:` directly under `metadata:`, not deeper."""
+    lines = [line for line in lines if line.strip()]
+    indent = re.match(r"[ \t]*", lines[0])[0] if lines else ""
+    version = [re.match(rf"{indent}version:(.*)", line) for line in lines]
+    return bool(indent) and any(v and v[1].strip("\"' \t") for v in version)
+
+
 def front_matter_problems(folder):
     """A description to start the skill by, and a version to update it from."""
     path = folder / "SKILL.md"
-    front = front_matter(read(path))[0]
+    front = fields(front_matter(read(path))[0])
     problems = []
-    description = re.search(r"^description:[ \t]*(.*)$", front, re.MULTILINE)
-    if not description or not description[1].strip("\"' "):
-        problems.append("front matter needs a description")
-    elif description[1][0] not in "\"'>|" and re.search(r":\s| #", description[1]):
-        problems.append("quote the description: `: ` or ` #` in it breaks the YAML")
-    if not re.search(r"^metadata:\n(?:[ \t]+.*\n)*?[ \t]+version:[ \t]*\S", front + "\n", re.MULTILINE):
+    if problem := description_problem(*front.get("description", ("", []))):
+        problems.append(problem)
+    if not has_version(front.get("metadata", ("", []))[1]):
         problems.append("front matter needs metadata.version")
     return [f"{path.relative_to(REPO)}: {problem}" for problem in problems]
 
 
-def prose(text):
-    """Markdown without its code, where links and headings are only examples."""
-    text = re.sub(r"^[ \t]*(```+|~~~+).*?^[ \t]*\1[ \t]*$", "", text, flags=re.DOTALL | re.MULTILINE)
-    return re.sub(r"`[^`\n]*`", "", text)
+def without_fences(text):
+    """Markdown without its code blocks, where headings are only examples."""
+    return re.sub(r"^[ \t]*(```+|~~~+).*?^[ \t]*\1[ \t]*$", "", text, flags=re.DOTALL | re.MULTILINE)
+
+
+def link_targets(text):
+    """The targets of inline and reference-style links that are not in code."""
+    text = re.sub(r"(`+)[^\n]+?\1", "", without_fences(text))
+    pattern = r"(?:\]\(|^[ \t]*\[[^\]\n]+\]:[ \t]+)(?:<([^>\n]*)>|([^)\s]+))"
+    return [angled or bare for angled, bare in re.findall(pattern, text, re.MULTILINE)]
 
 
 def link_problems(folder):
     """Every link leads to a file inside the skill: only its folder is linked."""
     problems = []
     for path in sorted(folder.rglob("*.md")):
-        for target in re.findall(r"\]\(<?([^)>\s]+)", prose(read(path))):
-            file = target.split("#")[0]
+        for target in link_targets(read(path)):
+            file = unquote(target.split("#")[0])
             if not file or re.match(r"[a-z][a-z0-9+.-]*:", target):
                 continue
             where = path.relative_to(REPO)
@@ -74,6 +112,11 @@ def credit_problems(folder):
     for path in sorted(p for p in folder.rglob("*") if p.is_file()):
         parts = path.relative_to(folder).parts
         borrowed = len(parts) > 2 and parts[0] == "references" and not path.name.startswith("LICENSE")
+        if borrowed and path.suffix != ".md":
+            # No front matter to credit it in, so only the notice can be checked.
+            if not any(path.parent.glob("LICENSE*")):
+                problems.append(f"{path.relative_to(REPO)}: missing licence notice LICENSE")
+            continue
         front = front_matter(read(path))[0] if path.suffix == ".md" else ""
         if not borrowed and not re.search(r"^source:", front, re.MULTILINE):
             continue
@@ -95,7 +138,7 @@ def credit_problems(folder):
 def template_problems(folder):
     """The standard template: its headings in order, and a way to end each step."""
     path = folder / "SKILL.md"
-    body = prose(front_matter(read(path))[1])
+    body = without_fences(front_matter(read(path))[1])
     parts = re.split(r"^(###? .+?)[ \t]*$", body, flags=re.MULTILINE)
     headings = parts[1::2]
     problems = [f"missing heading `{h}`" for h in TEMPLATE if h not in headings]

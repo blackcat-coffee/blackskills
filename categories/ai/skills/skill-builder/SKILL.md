@@ -60,7 +60,7 @@ Fix what fails and run that scenario again.
 
 Run the checks and tests once more after the last fix.
 
-Done when: the checks pass, every review finding is fixed or answered, and every scenario has a recorded result.
+Done when: the checks and tests pass, or you know which file and problem you could not fix; every review finding is fixed or answered; and every scenario has a recorded result.
 
 ### 5. Report
 
@@ -68,7 +68,7 @@ Commit on the worktree's branch, without the draft. A check or test that still f
 
 Otherwise push the branch and open a PR, its body written as [the PR body rules](references/mattpocock/pr.md) say. Its Evidence section shows each check and test command with its result, and each scenario with passed or failed and what happened. Where there is no remote or no way to open a PR, put the body in the report instead.
 
-Answer first: what was built, and passed or failed per scenario with what happened. Then the PR's link, any review findings left standing, the worktree path and the guesses still unproven. Ask: yes, no or change? After a change, check again before pushing, and bring the PR body up to date. On yes, delete `specs/<name>/draft.md`: the spec replaces it.
+Answer first: what was built, and passed or failed per scenario with what happened. Then the PR's link, any review findings left standing, the worktree path and the guesses still unproven. Ask: yes, no or change? After a change, check again before pushing, and bring the PR body up to date. On no, close the PR and keep the branch and worktree. On yes, delete `specs/<name>/draft.md`: the spec replaces it.
 
 Done when: the user has answered.
 
@@ -78,4 +78,4 @@ Done when: the user has answered.
 - The Built skill is concise, leads with the answer, and works in any agent that reads `SKILL.md`; anything agent-specific is optional.
 - The Built skill assumes nothing about the user's machine, paths or notes.
 - The Built skill carries `metadata.version`.
-- A skill depends only on skills in its own category. Work borrowed from others is copied in, with its source, commit and licence notice.
+- A skill depends only on skills in its own category. Work borrowed from others is copied into `references/<owner>/`, which holds nothing else, with its source, commit and licence notice.

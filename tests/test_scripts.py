@@ -293,6 +293,62 @@ class CheckTest(LibraryTest):
 
         self.assert_fails("skills/alpha/SKILL.md", "### 2. Clarify", "Done when")
 
+    def test_rejects_front_matter_that_only_looks_filled_in(self):
+        version = 'metadata:\n  version: "1.0.0"'
+        cases = {
+            "trailing": (f"description: Use when:\n{version}", "quote"),
+            "unclosed": (f'description: "abc\n{version}', "quote"),
+            "block": (f"description: >\n{version}", "needs a description"),
+            "empty": ('description: Test.\nmetadata:\n  version: ""', "metadata.version"),
+            "nested": ('description: Test.\nmetadata:\n  x:\n    version: "1.0.0"', "metadata.version"),
+        }
+        for name, (front, _) in cases.items():
+            self.add_skill("ai", name, front=f"name: {name}\n{front}")
+
+        self.assert_fails(*(f"skills/{name}/SKILL.md: " for name in cases))
+        stderr = self.run_script("check.py").stderr
+        for name, (_, expected) in cases.items():
+            self.assertRegex(stderr, f"skills/{name}/SKILL.md: .*{expected}")
+
+    def test_accepts_valid_front_matter_over_several_lines(self):
+        front = 'name: alpha\ndescription:\n  Does this\n  and that.\nmetadata:\n  other: x\n\n  version: "1.0.0"'
+        self.add_skill("ai", "alpha", front=front)
+
+        result = self.run_script("check.py")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_rejects_a_reference_style_link_to_a_missing_file(self):
+        self.add_skill("ai", "alpha", body=BODY + "\n[rules]: gone.md\n")
+
+        self.assert_fails("gone.md")
+
+    def test_accepts_links_with_spaces_and_code_in_double_backticks(self):
+        body = BODY.replace("Done when: seen.", "Done when: `make test`")
+        folder = self.add_skill("ai", "alpha", body=body + "[a](my%20f.md) [b](<my f.md>) ``[c](no.md)``\n")
+        (folder / "my f.md").write_text("Here.\n")
+
+        result = self.run_script("check.py")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_a_borrowed_script_needs_only_the_notice(self):
+        credit = "source: https://x/a\ncommit: abc\nlicence: MIT, see LICENSE"
+        self.add_borrowed(credit)
+        script = self.repo / "categories/ai/skills/alpha/references/someone/run.sh"
+        script.write_text("echo\n")
+
+        self.assertEqual(self.run_script("check.py").returncode, 0)
+        (script.parent / "borrowed.md").unlink()
+        (script.parent / "LICENSE").unlink()
+        self.assert_fails("references/someone/run.sh", "LICENSE")
+
+    def test_survives_a_file_that_is_not_utf8(self):
+        folder = self.add_skill("ai", "alpha")
+        (folder / "latin.md").write_bytes(b"caf\xe9 [a](no.md)\n")
+
+        self.assert_fails("latin.md", "no.md")
+
 
 if __name__ == "__main__":
     unittest.main()

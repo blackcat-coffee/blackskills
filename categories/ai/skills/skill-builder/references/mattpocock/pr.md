@@ -2,7 +2,9 @@
 source:
   - https://github.com/mattpocock/skills/blob/688f28b1fffc493a91d0d92f4a41ec1a8a853194/skills/engineering/pr/SKILL.md
   - https://github.com/humanlayer/skills/blob/bba9d13ab34f0a87f1cc33df4dd196372393ddfc/plugins/show-me/skills/show-me/SKILL.md
-commit: 688f28b1fffc493a91d0d92f4a41ec1a8a853194
+commit:
+  - 688f28b1fffc493a91d0d92f4a41ec1a8a853194
+  - bba9d13ab34f0a87f1cc33df4dd196372393ddfc
 licence: MIT, see LICENSE (Matt Pocock) and LICENSE-humanlayer (HumanLayer) in this folder
 credits: the Summary section's visuals and placement guidance come from Dex Horthy's show-me skill (HumanLayer), by way of pr
 changes: front matter replaced by this credit
