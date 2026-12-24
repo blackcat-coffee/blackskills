@@ -2,14 +2,14 @@
 name: skill-builder
 description: Creates or updates an agent skill by interviewing the user, keeping its spec, test scenarios and SKILL.md in step, and opening a PR. Use when the user wants a new skill, wants to change an existing one, or wants to carry on with an unfinished one.
 metadata:
-  version: "1.5.0"
+  version: "1.6.0"
 ---
 
 # Skill builder
 
 ## Goal
 
-A new or changed skill (the **Built skill**) that does the user's task the way the user would, with its spec and test scenarios beside it in the repo.
+A new or changed skill (the **Built skill**) that does the user's task the way the user would, with its spec, test scenarios and documentation for people beside it in the repo.
 
 ## Steps
 
@@ -54,24 +54,25 @@ Read [writing rules](references/mattpocock/writing-for-agents.md) and [skill mec
 6. Read `SKILL.md` line by line and delete every line the agent would follow without being told.
 7. If the Built skill creates issues from an existing issue: copy [sub-issues.md](references/mattpocock/sub-issues.md) and [its licence](references/mattpocock/LICENSE) into the Built skill's `references/mattpocock/`, and point its Do step at them.
 8. Add whatever else the repo needs for a new skill, as its instructions describe: a list of skills, a category's manifest, a plugin version.
+9. Write the [documentation for people](references/documentation.md).
 
-Done when: spec, scenarios and skill exist in the worktree, and every decision in the spec shows in the skill.
+Done when: spec, scenarios, skill and documentation exist in the worktree, and every decision in the spec shows in the skill.
 
 ### 4. Check
 
-Run the repo's skill checks and tests, if it has any; in a repo with `scripts/check.py`, that command checks every skill's mechanical rules.
+Run the repo's skill checks and tests, if it has any; in a repo with `scripts/check.py`, that command checks every skill's mechanical rules. Run the documentation check too.
 
 Then review every Built skill, text-only ones too, with [the code review](references/mattpocock/code-review.md):
 
 - Fixed point: the commit the worktree's branch started from.
 - Spec: `specs/<name>/spec.md`. No issue tracker or setup is needed.
 - Standards: what the repo documents, plus [the writing rules](references/mattpocock/writing-for-agents.md) for the skill's text.
-- Add to the Standards brief: every link and file reference resolves, and no two files contradict each other.
+- Add to the Standards brief: every link and file reference resolves, no two files contradict each other, and the documentation follows [its writing rules](references/documentation.md), with no wall of text.
 - To keep the cost low, one sub-agent does both halves, instead of the two it describes, and reports them separately. The user's yes asked for it: start it on the smallest model you can choose that can still review (in Claude Code, Haiku), and wait for its report before going on. Where your agent cannot start one, review it yourself and say so.
 
 Fix the findings, or say why one stands. Then run each scenario once on the Built skill yourself, with no sub-agents: work from the skill, the starting situation and the request, and compare with the expected result afterwards. Use a throwaway copy of the starting situation. Anything that would reach outside it (issues, messages, payments, deployments) is described instead of done.
 
-Fix what fails and run that scenario again.
+Fix what fails and run that scenario again. Where the documentation's how-to shows an exchange, take it from these runs.
 
 Run the checks and tests once more after the last fix.
 
@@ -83,7 +84,7 @@ Commit on the worktree's branch, without the draft. A check or test that still f
 
 Otherwise push the branch and open a PR, its body written as [the PR body rules](references/mattpocock/pr.md) say. It closes the build's issue (`Closes #<number>`). Its Evidence section shows each check and test command with its result, and each scenario with passed or failed and what happened. Where there is no remote or no way to open a PR, put the body in the report instead.
 
-Answer first: what was built, and passed or failed per scenario with what happened. Then the PR's link, any review findings left standing, the worktree path and the guesses still unproven. Ask: yes, no or change? After a change, check again before pushing, and bring the PR body up to date. On no, close the PR and keep the branch and worktree. On yes, delete `specs/<name>/draft.md`: the spec replaces it.
+Answer first: what was built, and passed or failed per scenario with what happened. Then the links to the PR and the documentation, any review findings left standing, the worktree path and the guesses still unproven. Ask: yes, no or change? After a change, check again before pushing, and bring the PR body up to date. On no, close the PR and keep the branch and worktree. On yes, delete `specs/<name>/draft.md`: the spec replaces it.
 
 Done when: the user has answered.
 

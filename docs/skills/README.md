@@ -1,0 +1,24 @@
+<!-- nav -->
+[Skill builder →](skill-builder/README.md)
+<!-- /nav -->
+
+# blackskills
+
+A library of skills for AI coding agents such as Claude Code. A skill is a set of written instructions that an agent follows for one kind of task.
+
+**Who it's for:** people who work with an agent and want it to do recurring tasks their way. You don't need to have written a skill before.
+
+**Get it:** [install the library](../../README.md#install-as-a-claude-code-plugin).
+
+## Topics
+
+Read them in order, or jump to the one you need.
+
+1. **[Skill builder](skill-builder/README.md)**: make your own skill, or change one, by answering questions.
+2. **[Handoff](handoff/README.md)**: carry your work into a fresh session.
+
+<!-- nav -->
+---
+
+[Skill builder →](skill-builder/README.md)
+<!-- /nav -->

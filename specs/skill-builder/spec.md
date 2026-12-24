@@ -2,7 +2,7 @@
 
 ## Goal
 
-Create or update a skill through an interview, with a spec and test scenarios that stay in the repo. Source: issues #2, #7, #8, #9, #10, #11 and #29.
+Create or update a skill through an interview, with a spec and test scenarios that stay in the repo. Source: issues #2, #7, #8, #9, #10, #11, #29 and #32.
 
 ## Decisions
 
@@ -11,6 +11,9 @@ Create or update a skill through an interview, with a spec and test scenarios th
 - "yes to all" accepts one round, as in `grilling`, not later ones.
 - Every build has an issue where there is a tracker, so the work is followed there; its kind tells new skills, fixes and other changes apart. The interview stays out of it because issues may be public. Built skills track issues only if their task needs it.
 - One build makes several skills only when they are closely related, as `wrap` and `resume` are.
+- Every build ends with documentation for people, in the layout the user chose for another project: by topic, high level to detail, the same navigation top and bottom. It is plain Markdown because HTML will be made from it later.
+- A script writes the navigation and checks links, since that needs no judgement; readability is the reviewer's. A repo with documentation of another shape keeps it.
+- How-to pages show real exchanges only, and no screenshots: the skills are used by chatting.
 - Anyone may install it. Where a repo has no `categories/`, skills go in `skills/<name>/`.
 - The agent may start it on its own: it is meant to fire when someone asks for a skill.
 - Specs live in `specs/<name>/`, outside every plugin folder, because a plugin install copies the whole folder.

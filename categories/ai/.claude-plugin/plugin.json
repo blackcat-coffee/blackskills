@@ -1,6 +1,6 @@
 {
   "name": "black-ai",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Skills for making and improving agent skills, and for carrying work into a fresh session.",
   "author": { "name": "Patriek van Dorp" },
   "license": "MIT"
