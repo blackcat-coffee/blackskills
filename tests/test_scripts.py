@@ -383,7 +383,6 @@ class SizeTest(LibraryTest):
     def test_points_out_growth_compared_with_main(self):
         folder = self.add_sized()
         self.commit_on_main()
-        (folder / "references/more.md").write_text("y" * 80)
         (folder / "references/new.md").write_text("z" * 40)
         self.add_skill("ai", "beta")
 
@@ -411,6 +410,50 @@ class SizeTest(LibraryTest):
         result = self.run_script("check.py")
 
         self.assertIn("extra files 30 (+10 since origin/main)", result.stdout)
+
+    def test_counts_a_linked_file_once_and_reports_no_growth_for_it(self):
+        folder = self.add_sized()
+        (folder / "references/link.md").symlink_to("more.md")
+        self.commit_on_main()
+
+        result = self.run_script("check.py")
+
+        self.assertIn("extra files 20\n", result.stdout)
+
+    def test_leaves_out_files_git_ignores(self):
+        folder = self.add_sized()
+        (self.repo / ".gitignore").write_text("*.bak\n")
+        self.commit_on_main()
+        (folder / "references/more.md.bak").write_text("y" * 80)
+
+        result = self.run_script("check.py")
+
+        self.assertIn("extra files 20\n", result.stdout)
+
+    def test_reports_no_growth_when_git_cannot_read_main(self):
+        folder = self.add_sized()
+        self.commit_on_main()
+        blob = subprocess.run(
+            ["git", "-C", str(self.repo), "hash-object", str(folder / "SKILL.md")],
+            check=True, capture_output=True, text=True,
+        ).stdout.strip()
+        (self.repo / ".git/objects" / blob[:2] / blob[2:]).unlink()
+
+        result = self.run_script("check.py")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("extra files 20 (could not compare with main)", result.stdout)
+        self.assertNotIn("+", result.stdout)
+
+    @unittest.skipIf(os.name != "posix" or os.geteuid() == 0, "needs a file that cannot be read")
+    def test_never_fails_on_a_file_it_cannot_read(self):
+        folder = self.add_sized()
+        (folder / "references/locked.txt").write_text("y")
+        (folder / "references/locked.txt").chmod(0)
+
+        result = self.run_script("check.py")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 
 if __name__ == "__main__":

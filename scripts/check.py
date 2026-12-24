@@ -197,8 +197,30 @@ def normalise(data):
 
 
 def working_files(folder):
-    files = (p for p in folder.rglob("*") if p.is_file() and "__pycache__" not in p.parts)
-    return {p.relative_to(folder).as_posix(): normalise(p.read_bytes()) for p in files}
+    """The skill's files that git would keep, or all of them outside a repository.
+
+    Links are left out: what they point at is counted where it is.
+    """
+    listed = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", folder_in_repo(folder))
+    paths = folder.rglob("*") if listed is None else (REPO / path for path in git_paths(listed))
+    files = {}
+    for path in paths:
+        if path.is_symlink() or not path.is_file() or "__pycache__" in path.parts:
+            continue
+        try:
+            files[path.relative_to(folder).as_posix()] = normalise(path.read_bytes())
+        except OSError:
+            continue  # the size report never fails a check
+    return files
+
+
+def folder_in_repo(folder):
+    return f"{folder.relative_to(REPO).as_posix()}/"
+
+
+def git_paths(listed):
+    """The entries of a `-z` listing."""
+    return [entry for entry in listed.decode(errors="surrogateescape").split("\0") if entry]
 
 
 def git(*args):
@@ -210,7 +232,7 @@ def git(*args):
     return result.stdout if result.returncode == 0 else None
 
 
-def main_branch():
+def main_ref():
     """`main`, or the remote's in a clone without one. None where there is neither."""
     for ref in ("main", "origin/main"):
         if git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}") is not None:
@@ -219,33 +241,47 @@ def main_branch():
 
 
 def committed_files(ref, folder):
-    """The skill folder's files as they are on `ref`. Empty if it is not there."""
-    inside = folder.relative_to(REPO).as_posix()
-    listed = git("ls-tree", "-r", "-z", "--name-only", ref, "--", f"{inside}/") or b""
-    paths = [path for path in listed.decode(errors="surrogateescape").split("\0") if path]
-    return {
-        path[len(inside) + 1:]: normalise(git("cat-file", "blob", f"{ref}:./{path}") or b"")
-        for path in paths
-    }
+    """The skill's files as they are on `ref`: empty if it is not there, None if git fails."""
+    listed = git("ls-tree", "-r", "-z", ref, "--", folder_in_repo(folder))
+    if listed is None:
+        return None
+    inside = folder_in_repo(folder)
+    files = {}
+    for entry in git_paths(listed):
+        about, path = entry.split("\t", 1)
+        if about.startswith("120000"):  # a link, left out as in the working tree
+            continue
+        data = git("cat-file", "blob", about.split()[2])
+        if data is None:
+            return None
+        files[path[len(inside):]] = normalise(data)
+    return files
+
+
+def size_line(ref, folder):
+    before_files = committed_files(ref, folder) if ref else {}
+    is_new = before_files == {}
+    before = sizes(before_files or {})
+    parts = []
+    for part, size in sizes(working_files(folder)).items():
+        grown = size - before[part]
+        note = f" (+{grown} since {ref})" if before_files and grown > 0 else ""
+        parts.append(f"{part} {size}{note}")
+    line = f"  {folder.parts[-3]}/{folder.name}: {', '.join(parts)}"
+    if ref and before_files is None:
+        line += f" (could not compare with {ref})"
+    elif ref and is_new:
+        line += f" (new since {ref})"
+    return line
 
 
 def size_report():
     """Every skill's token size, and its growth since `main`. There is no limit."""
-    ref = main_branch()
-    lines = ["Token size (estimated, 4 characters a token):"]
+    ref = main_ref()
+    heading = "Token size (estimated, 4 characters a token):"
     if not ref:
-        lines[0] += " no main branch to compare with"
-    for folder in skill_folders():
-        before_files = committed_files(ref, folder) if ref else {}
-        before = sizes(before_files)
-        parts = []
-        for part, size in sizes(working_files(folder)).items():
-            grown = size - before[part]
-            note = f" (+{grown} since {ref})" if before_files and grown > 0 else ""
-            parts.append(f"{part} {size}{note}")
-        new = f" (new since {ref})" if ref and not before_files else ""
-        lines.append(f"  {folder.parts[-3]}/{folder.name}: {', '.join(parts)}{new}")
-    return "\n".join(lines)
+        heading += " no main branch to compare with"
+    return "\n".join([heading, *(size_line(ref, folder) for folder in skill_folders())])
 
 
 def main():
