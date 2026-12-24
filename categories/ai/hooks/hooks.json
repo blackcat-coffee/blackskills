@@ -1,0 +1,11 @@
+{
+  "description": "Suggests a wrap when the context gets large.",
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/suggest_wrap.py\"", "timeout": 10 }] }
+    ],
+    "PostToolUse": [
+      { "hooks": [{ "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/suggest_wrap.py\"", "timeout": 10 }] }
+    ]
+  }
+}

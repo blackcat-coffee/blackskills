@@ -1,0 +1,190 @@
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+AI = Path(__file__).resolve().parent.parent / "categories/ai"
+HANDOFF = AI / "skills/wrap/scripts/handoff.py"
+LATEST = AI / "skills/resume/scripts/latest.py"
+HOOK = AI / "hooks/suggest_wrap.py"
+
+
+def reply(number, context, output=100, **extra):
+    usage = {"input_tokens": 10, "cache_read_input_tokens": context - 10, "output_tokens": output}
+    return {"type": "assistant", "message": {"id": f"m{number}", "usage": usage}, **extra}
+
+
+class HandoffTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.repo = self.root / "repo"
+        self.repo.mkdir()
+        self.transcripts = self.root / "claude/projects/repo"
+        self.transcripts.mkdir(parents=True)
+        self.env = {
+            k: v for k, v in os.environ.items()
+            if not k.startswith(("CLAUDE", "GIT_", "BLACK_"))
+        }
+        self.env.update(
+            HOME=str(self.root), CLAUDE_CONFIG_DIR=str(self.root / "claude"), TMPDIR=str(self.root),
+            GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@e", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@e",
+        )
+
+    def git(self, *args, cwd=None):
+        return subprocess.run(
+            ["git", *args], cwd=cwd or self.repo, env=self.env, check=True, capture_output=True, text=True
+        ).stdout
+
+    def init(self):
+        self.git("init", "-b", "main")
+        self.git("commit", "--allow-empty", "-m", "start")
+
+    def run_script(self, script, *args, cwd=None, input=None, code=0, **env):
+        result = subprocess.run(
+            [sys.executable, str(script), *args], cwd=cwd or self.repo, input=input,
+            env={**self.env, **env}, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        return result
+
+    def transcript(self, *entries, name="abc.jsonl"):
+        path = self.transcripts / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("".join(json.dumps(e) + "\n" for e in entries))
+        return path
+
+    def new_path(self, **kwargs):
+        out = self.run_script(HANDOFF, **kwargs).stdout
+        return Path(out.split("path: ")[1].splitlines()[0])
+
+
+class NewHandoffTest(HandoffTest):
+    def test_names_a_file_in_the_worktree_and_keeps_git_from_seeing_it(self):
+        self.init()
+        (self.repo / "sub").mkdir()
+
+        path = self.new_path(cwd=self.repo / "sub")
+
+        self.assertEqual(path.parent, self.repo / ".handoff")
+        self.assertRegex(path.name, r"^\d{4}-\d\d-\d\d-\d{6}\.md$")
+        path.write_text("state")
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        self.new_path()
+        exclude = (self.repo / ".git/info/exclude").read_text()
+        self.assertEqual(exclude.count(".handoff/"), 1)
+
+    def test_never_names_a_file_that_is_there(self):
+        first = self.new_path()
+        first.write_text("one")
+
+        second = self.new_path()
+
+        self.assertNotEqual(first, second)
+        self.assertLess(first.name, second.name)
+
+    def test_works_without_git_in_the_folder_given(self):
+        folder = self.root / "plain"
+        folder.mkdir()
+
+        self.assertEqual(self.new_path(cwd=folder).parent, folder / ".handoff")
+
+    def test_reports_the_context_and_the_session_total(self):
+        self.transcript(reply(1, 1000), reply(2, 5000), reply(2, 5000), reply(9, 9, isSidechain=True))
+        self.transcript(reply(3, 300, isSidechain=True), name="abc/subagents/agent-1.jsonl")
+
+        out = self.run_script(HANDOFF, CLAUDE_CODE_SESSION_ID="abc").stdout
+
+        self.assertIn("context: 5000 tokens\n", out)
+        self.assertIn("window: unknown\n", out)
+        self.assertIn("session total: 6709 tokens, each reply's re-reading included\n", out)
+
+    def test_finds_the_last_reply_behind_a_very_large_result(self):
+        self.transcript(reply(1, 5000), {"type": "user", "content": "x" * 1_500_000})
+
+        out = self.run_script(HANDOFF, CLAUDE_CODE_SESSION_ID="abc").stdout
+
+        self.assertIn("context: 5000 tokens\n", out)
+
+    def test_says_unknown_outside_claude_code(self):
+        out = self.run_script(HANDOFF).stdout
+
+        self.assertIn("context: unknown\n", out)
+        self.assertIn("session total: unknown\n", out)
+
+
+class LatestHandoffTest(HandoffTest):
+    def write(self, folder, name, text="state"):
+        (folder / ".handoff").mkdir(exist_ok=True)
+        (folder / ".handoff" / name).write_text(text)
+        return folder / ".handoff" / name
+
+    def test_takes_the_newest_from_any_worktree(self):
+        self.init()
+        other = self.root / "other tree"
+        self.git("worktree", "add", "-b", "other", str(other))
+        self.write(self.repo, "2026-01-01-100000.md")
+        newest = self.write(other, "2026-01-02-090000.md")
+        self.write(self.repo, "2026-01-03-000000.md", text="")
+
+        out = self.run_script(LATEST).stdout
+
+        self.assertIn(f"path: {newest}\n", out)
+        self.assertIn(f"folder: {other}\n", out)
+
+    def test_works_without_git(self):
+        path = self.write(self.repo, "2026-01-01-100000.md")
+
+        self.assertIn(f"path: {path}\n", self.run_script(LATEST).stdout)
+
+    def test_says_when_there_is_none(self):
+        self.assertIn("No handoff", self.run_script(LATEST, code=1).stderr)
+
+
+class SuggestTest(HandoffTest):
+    def hook(self, context, event="PostToolUse", **data):
+        path = self.transcript(reply(1, context))
+        data = {"session_id": "abc", "transcript_path": str(path), "hook_event_name": event, **data}
+        return self.run_script(HOOK, input=json.dumps(data)).stdout
+
+    def test_silent_below_the_threshold(self):
+        self.assertEqual(self.hook(199_000), "")
+
+    def test_suggests_once_and_again_after_each_further_50k(self):
+        said = json.loads(self.hook(205_000, "UserPromptSubmit"))["hookSpecificOutput"]
+
+        self.assertEqual(said["hookEventName"], "UserPromptSubmit")
+        self.assertIn("205K", said["additionalContext"])
+        self.assertIn("wrap", said["additionalContext"])
+        self.assertEqual(self.hook(240_000), "")
+        self.assertNotEqual(self.hook(251_000), "")
+        self.assertEqual(self.hook(260_000), "")
+
+    def test_suggests_again_after_the_context_was_compacted(self):
+        self.hook(205_000)
+        self.hook(50_000)
+
+        self.assertNotEqual(self.hook(205_000), "")
+
+    def test_leaves_sub_agents_alone(self):
+        self.assertEqual(self.hook(205_000, agent_id="a1"), "")
+
+    def test_the_threshold_can_be_changed(self):
+        path = self.transcript(reply(1, 30_000))
+        data = json.dumps({"session_id": "abc", "transcript_path": str(path), "hook_event_name": "PostToolUse"})
+
+        self.assertNotEqual(self.run_script(HOOK, input=data, BLACK_WRAP_AT="20000").stdout, "")
+
+    def test_never_gets_in_the_way(self):
+        self.run_script(HOOK, input="not json")
+        self.run_script(HOOK, input=json.dumps({"session_id": "x", "transcript_path": "/no/such"}))
+
+
+if __name__ == "__main__":
+    unittest.main()

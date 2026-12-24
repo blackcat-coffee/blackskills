@@ -4,7 +4,7 @@ A library of [Agent Skills](https://agentskills.io), grouped into categories. Ea
 
 | Category | Plugin | Skills |
 |---|---|---|
-| `ai` | `black-ai` | `skill-builder` (creates or updates a skill by interviewing you), `blackskills-hello` (placeholder that proves the install works) |
+| `ai` | `black-ai` | `skill-builder` (creates or updates a skill by interviewing you), `wrap` and `resume` (carry work into a fresh session), `blackskills-hello` (placeholder that proves the install works) |
 
 Per agent, use **one** route for a category: a plugin install or the link, not both.
 
@@ -42,6 +42,12 @@ It links:
 Anything already at one of those paths is left alone and reported. If both skill folders are the same folder, only the skills are linked, so Claude Code shows them without the prefix. The links point into your clone, so do not move or delete it. To unlink, delete the links.
 
 After editing a skill, nothing needs reinstalling: a new session reads the new text. In a Claude Code session that is already open, run `/reload-plugins`. After adding a skill, run the link command again.
+
+## Carrying work into a fresh session
+
+`/black-ai:wrap` saves a handoff in `.handoff/` in the worktree. Clear the session and run `/black-ai:resume`, which loads the newest one. `.handoff/` is hidden from git.
+
+In Claude Code, the plugin also suggests a wrap once the context passes 200K tokens, and again after each further 50K. Set `BLACK_WRAP_AT` to another number of tokens to change that. The hook needs `python3`. Other agents get no suggestion yet, and report the token figures as unknown.
 
 ## Adding a skill
 
