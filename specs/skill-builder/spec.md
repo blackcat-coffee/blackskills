@@ -2,7 +2,7 @@
 
 ## Goal
 
-Create a skill through an interview, with a spec and test scenarios that stay in the repo. Source: issues #2, #7, #8, #9 and #10.
+Create or update a skill through an interview, with a spec and test scenarios that stay in the repo. Source: issues #2, #7, #8, #9, #10 and #11.
 
 ## Decisions
 
@@ -26,6 +26,12 @@ Create a skill through an interview, with a spec and test scenarios that stay in
 - Counting stops after 90 seconds or the first failure, so it cannot outlast an agent's shell timeout. `@` is rewritten before sending, because Claude Code would otherwise read and send the file it names.
 - A Built skill is lean: work that needs no judgement goes in a script, which runs without the model reading or redoing it, and lines that change nothing the agent does are deleted. The scenarios show whether something needed was cut.
 
+- An update is the same five steps; what differs is in `references/update.md`, so creating a skill does not load it.
+- Where a skill and its spec disagree, the skill is right: that is how hand edits are kept. The skill is edited in place, never regenerated from the template, and pruning covers only added lines (guess: unproven on a large hand-edited skill).
+- Uncommitted hand edits are asked about, because a new worktree leaves them behind.
+- "Before" results come from the changed scenarios run on the unchanged skill, so they also show that a new scenario can fail.
+- The version's last, middle or first number is raised for a fix, new behaviour, or a change users must adapt to (guess).
+
 ## Not yet covered
 
-Updating a skill (#11), refreshing borrowed work (#12).
+Refreshing borrowed work (#12).
