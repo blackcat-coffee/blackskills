@@ -15,3 +15,7 @@ The default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 ### Domain docs
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. Read `docs/agents/domain.md` before exploring the codebase.
+
+## Worktrees
+
+Always work in a git worktree under `.worktrees/`. The main checkout stays on `main`.
