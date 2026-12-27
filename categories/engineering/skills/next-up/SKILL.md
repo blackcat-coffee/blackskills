@@ -2,7 +2,7 @@
 name: next-up
 description: "Says what to work on next in an open project, in what order and why, and keeps that plan in one GitHub issue. Use when the user asks what to build, fix or do next in a project, or wants its roadmap or existing plan ordered or checked."
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Next up
@@ -89,6 +89,7 @@ Done when: the user has the next step and how to start it.
 ## Rules
 
 - You decide with the user *what* and in what order; *how* it is built stays the project's.
+- The roadmap holds only the open project's own work; a project mentioned as a place to try things is not an item.
 - Change, close or create nothing on GitHub before the user approves it. Older plans stay as they are unless the user says otherwise.
 - State as fact only what you checked; mark the rest as a guess.
 - Outside a project, with nothing to build on yet, this is not the skill: that is `hatch`.

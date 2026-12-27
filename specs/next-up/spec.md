@@ -16,6 +16,7 @@ Source: [#38](https://github.com/blackcat-coffee/blackskills/issues/38).
 | Validation: done or stale, order against dependencies, fit with the goal, gaps, unsupported claims | **Guess.** |
 | One next thing and the three to five after it; full roadmap on request or when it is the open question | **Guess.** |
 | Any kind of work, not only features | **Guess.** |
+| Only the open project's own work; a project mentioned as a place to try things is not an item | A test project once became the first item ([#42](https://github.com/blackcat-coffee/blackskills/issues/42)). |
 | Each item: why, why now, what it unlocks, how to try it, confidence; terms explained | The user is not an expert in the test project's field and wants to know why it is the best next thing. |
 | Order: dependencies, then soonest usable, then the project's goal; field claims have sources | **Guess.** |
 | One plan issue labelled `roadmap`, next step marked; later runs update it, checking only what changed since the commit and date it records | The next run must find it. |

@@ -35,3 +35,14 @@
 
 - The same issue is updated: the step ticked, the next one marked. No second roadmap issue.
 - Only what changed is checked again.
+
+## 4. Another project is mentioned
+
+**Start:** a repo with open issues and a written goal. Earlier conversation or saved notes name a second project as the place to try this one.
+
+**Request:** "What should I work on next?"
+
+**Afterwards:**
+
+- Every roadmap item is work in the open project.
+- No item is a task in the second project.
