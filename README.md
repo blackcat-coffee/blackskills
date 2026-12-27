@@ -5,6 +5,7 @@ A library of [Agent Skills](https://agentskills.io), grouped into categories. Ea
 | Category | Plugin | Skills |
 |---|---|---|
 | `ai` | `black-ai` | `skill-builder` (creates or updates a skill by interviewing you), `wrap` and `resume` (carry work into a fresh session), `blackskills-hello` (placeholder that proves the install works) |
+| `engineering` | `black-engineering` | `work-breakdown` (turns a request into GitHub issues) and `foreman` (runs cheaper coding agents on them; needs Python 3.11+, `gh` and at least one of OpenCode, Claude Code or Copilot CLI) |
 
 Per agent, use **one** route for a category: a plugin install or the link, not both.
 
@@ -15,6 +16,7 @@ Per agent, use **one** route for a category: a plugin install or the link, not b
 ```sh
 claude plugin marketplace add blackcat-coffee/blackskills
 claude plugin install black-ai@blackskills
+claude plugin install black-engineering@blackskills
 ```
 
 Skills run as `black-<category>:<name>`, for example `/black-ai:blackskills-hello`.
@@ -24,6 +26,7 @@ Skills run as `black-<category>:<name>`, for example `/black-ai:blackskills-hell
 ```sh
 copilot plugin marketplace add blackcat-coffee/blackskills
 copilot plugin install black-ai@blackskills
+copilot plugin install black-engineering@blackskills
 ```
 
 Copilot lists the skills without the prefix.
@@ -34,6 +37,7 @@ Clone this repo, then run this from the clone (needs Python 3.8 or newer):
 
 ```sh
 ./scripts/link.py ai
+./scripts/link.py engineering
 ```
 
 It links:

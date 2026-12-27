@@ -1,0 +1,76 @@
+<!-- nav -->
+← [How to use them](how-to.md)
+
+[Docs](../README.md) › [Work breakdown and foreman](README.md) › **Reference**
+<!-- /nav -->
+
+# Reference
+
+## Settings
+
+In `~/.config/foreman/workers.toml`; a `workers.toml` in a repository overrides it.
+
+```toml
+[limits]
+max_parallel = 3
+
+[providers.claude]
+[providers.opencode]
+```
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| `[providers.opencode]`, `.copilot`, `.claude` | Which CLIs may run workers | none |
+| `limits.max_parallel` | Workers at once | 3 |
+| `limits.max_paid` | Paid workers at once | 1 |
+| `limits.max_attempts` | Tries before a stronger model | 2 |
+| `limits.silence_min` | Minutes without output before a worker is stopped | 3 |
+| `limits.test_timeout_min` | Longest test run | 5 |
+| `limits.max_min_S`, `_M`, `_L` | Longest worker run, in minutes | 15, 30, 60 |
+| `limits.max_min_review` | Longest review | 30 |
+| `models.<name>.enabled`, `.fit` | Turn a model off, or rate it per tier | the catalog's |
+| `escalation` | Order of stronger models after failures | the catalog's |
+
+The models themselves are in the skill's `scripts/models.toml`.
+
+## What a worker may do
+
+Edit its worktree, run its test, commit. It gets no GitHub login, `git push` is refused, and your own instructions and skills are not loaded.
+
+| CLI | How it is held to that | Gap |
+| --- | --- | --- |
+| Claude Code | An allow-list of tools and commands, safe mode | The test script can run anything, and the worker can edit it |
+| OpenCode | Permissions: everything denied except the list, nothing outside the folder | Same |
+| Copilot CLI | `--allow-tool` and `--deny-tool` | **Untested**, built from its documentation |
+
+It is a guard rail, not a sandbox. `foreman` checks which files changed and runs the issue's own test before it merges.
+
+## Commands
+
+The skill runs these; you rarely need them. They are subcommands of `scripts/foreman.py`.
+
+| Command | What it does |
+| --- | --- |
+| `status <parent> [--watch]` | Table of workers: stage, time, tokens, last action |
+| `stop <parent> <issue>` | Stop a worker |
+| `limits list`, `limits clear <provider>` | Usage limits it knows of |
+| `plan <parent>` | Each issue's state |
+
+Run state and worker logs are in `~/.cache/foreman/`. In your repository it adds `.worktrees/` and `.foreman-test.sh` to `.git/info/exclude`.
+
+Token counts include what a worker re-reads on every turn, so they are far higher than the text it wrote.
+
+## Coming from the old foreman
+
+- `workers.toml` keeps its `[providers]`; `[agents]` and `[prices]` are no longer read.
+- The worker history carries over.
+- The report gives tokens and time, not costs.
+- If the old skill is still linked under `~/.agents/skills/foreman`, OpenCode and Copilot see that one. Use Claude Code, or remove the old link.
+
+<!-- nav -->
+---
+
+← [How to use them](how-to.md)
+
+[Docs](../README.md) › [Work breakdown and foreman](README.md) › **Reference**
+<!-- /nav -->

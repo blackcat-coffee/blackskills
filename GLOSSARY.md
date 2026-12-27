@@ -17,6 +17,18 @@ A summary of one session, saved in a known place so that a fresh session can car
 **Improvement request**:
 A report that a Built skill did not do what was wanted, raised from whatever project it was being used in. It is resolved either as a fix to that skill or as a change to the Builder.
 
+**Foreman**:
+The session that runs the workers on a work breakdown, and the skill it follows.
+_Avoid_: planner, orchestrator
+
+**Worker**:
+An agent building one sub-issue, headless, in its own worktree.
+_Avoid_: builder, subagent
+
+**Work breakdown**:
+A parent issue with its sub-issues, and the skill that writes them.
+_Avoid_: feature brief, plan
+
 **Category**:
 A themed group of skills, such as engineering, cloud engineering or second brain.
 _Avoid_: domain, bucket, pack

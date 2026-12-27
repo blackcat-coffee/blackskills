@@ -7,6 +7,11 @@
       "name": "black-ai",
       "source": "./categories/ai",
       "description": "Skills for making and improving agent skills, and for carrying work into a fresh session."
+    },
+    {
+      "name": "black-engineering",
+      "source": "./categories/engineering",
+      "description": "Skills for breaking work into GitHub issues and running cheaper coding agents on them."
     }
   ]
 }

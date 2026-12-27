@@ -1,5 +1,5 @@
 <!-- nav -->
-← [Move your work to a fresh session](how-to.md)
+← [Move your work to a fresh session](how-to.md) · [Work breakdown and foreman →](../work-breakdown-and-foreman/README.md)
 
 [Docs](../README.md) › [Wrap and resume](README.md) › **Wrap and resume settings**
 <!-- /nav -->
@@ -16,7 +16,7 @@
 <!-- nav -->
 ---
 
-← [Move your work to a fresh session](how-to.md)
+← [Move your work to a fresh session](how-to.md) · [Work breakdown and foreman →](../work-breakdown-and-foreman/README.md)
 
 [Docs](../README.md) › [Wrap and resume](README.md) › **Wrap and resume settings**
 <!-- /nav -->
