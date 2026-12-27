@@ -392,6 +392,9 @@ class SizeTest(LibraryTest):
     def calls(self):
         return [json.loads(line) for line in self.log.read_text().splitlines()] if self.log.exists() else []
 
+    def cache(self):
+        return self.repo / ".git" / "blackskills-tokens.json"
+
     def add_sized(self):
         # A description of 3 words, a main file of 100 and extra files of 20.
         folder = self.add_skill("ai", "alpha")
@@ -576,6 +579,118 @@ class SizeTest(LibraryTest):
         self.report(CLAUDECODE="1")
 
         self.assertNotIn("@", "".join(call["stdin"] for call in self.calls()))
+
+    def test_saves_each_piece_count_in_gits_common_directory(self):
+        self.add_sized()
+        self.commit_on_main()
+
+        self.report(CLAUDECODE="1")
+
+        saved = json.loads(self.cache().read_text())
+        self.assertEqual(sorted(saved.values()), [3, 20, 100])
+
+    def test_a_second_run_with_nothing_changed_makes_no_calls(self):
+        self.add_sized()
+        self.commit_on_main()
+        self.report(CLAUDECODE="1")
+        self.log.unlink()
+
+        out = self.report(CLAUDECODE="1")
+
+        self.assertIn("ai/alpha: description 3, main file 100, extra files 20\n", out)
+        self.assertEqual(self.calls(), [])
+
+    def test_a_changed_piece_is_counted_without_counting_the_others(self):
+        folder = self.add_sized()
+        self.commit_on_main()
+        self.report(CLAUDECODE="1")
+        (folder / "references/more.md").write_text("y " * 20 + "z " * 10)
+        self.log.unlink()
+
+        out = self.report(CLAUDECODE="1")
+
+        self.assertIn("extra files 30 (+10 since main)", out)
+        calls = self.calls()
+        self.assertEqual(len(calls), 2)
+        self.assertIn("z", calls[1]["stdin"])
+
+    def test_counts_from_before_a_failure_are_saved(self):
+        self.add_sized()
+        self.commit_on_main()
+        self.fake("opencode", f"if 'y y y' in text: sys.exit(1)\n{REPLIES['opencode']}")
+
+        out = self.report(OPENCODE="1")
+
+        self.assertIn("description 3, main file 100, extra files ?\n", out)
+        self.fake("opencode", REPLIES["opencode"])
+        self.log.unlink()
+        out = self.report(OPENCODE="1")
+        self.assertIn("description 3, main file 100, extra files 20\n", out)
+        self.assertEqual(len(self.calls()), 2)
+
+    def test_a_damaged_cache_is_ignored_and_rebuilt(self):
+        self.add_sized()
+        self.commit_on_main()
+        self.cache().write_text("not json")
+
+        out = self.report(CLAUDECODE="1")
+
+        self.assertIn("ai/alpha: description 3, main file 100, extra files 20\n", out)
+        self.assertEqual(sorted(json.loads(self.cache().read_text()).values()), [3, 20, 100])
+
+    def test_an_unusable_cache_never_fails_the_check(self):
+        self.add_sized()
+        self.commit_on_main()
+        self.cache().mkdir()
+
+        out = self.report(CLAUDECODE="1")
+
+        self.assertIn("ai/alpha: description 3, main file 100, extra files 20\n", out)
+
+    def test_worktrees_share_the_cache(self):
+        self.add_sized()
+        self.commit_on_main()
+        self.report(CLAUDECODE="1")
+        other = self.root / "other"
+        self.git("worktree", "add", "-b", "other", str(other))
+        self.log.unlink()
+
+        result = subprocess.run(
+            [sys.executable, str(other / "scripts/check.py")],
+            env={**self.environment(), "CLAUDECODE": "1"},
+            capture_output=True,
+            text=True,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("description 3, main file 100, extra files 20\n", result.stdout)
+        self.assertEqual(self.calls(), [])
+
+    def test_nothing_is_cached_outside_a_git_repository(self):
+        self.add_sized()
+        self.report(CLAUDECODE="1")
+        self.log.unlink()
+
+        self.report(CLAUDECODE="1")
+
+        self.assertTrue(self.calls())
+
+    def test_counts_are_kept_per_agent(self):
+        self.add_sized()
+        self.commit_on_main()
+        self.report(CLAUDECODE="1")
+        self.log.unlink()
+
+        self.report(OPENCODE="1")
+
+        self.assertTrue(self.calls())
+
+    def test_failure_with_nothing_cached_still_says_did_not_answer(self):
+        self.add_sized()
+        self.commit_on_main()
+        self.fake("claude", "sys.exit(1)")
+
+        self.assertIn("Token size: not counted, Claude Code did not answer", self.report(CLAUDECODE="1"))
 
 
 if __name__ == "__main__":
