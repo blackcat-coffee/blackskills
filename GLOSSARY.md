@@ -32,6 +32,9 @@ _Avoid_: feature brief, plan
 **Idea**:
 Something worth building that has no project yet, kept as an issue labelled `idea` until the user picks it up.
 
+**Roadmap**:
+The one issue in a project, labelled `roadmap`, where `next-up` keeps what to do and in what order.
+
 **Category**:
 A themed group of skills, such as engineering, cloud engineering or second brain.
 _Avoid_: domain, bucket, pack

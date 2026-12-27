@@ -18,6 +18,7 @@ Read them in order, or jump to the one you need.
 2. **[Wrap and resume](wrap-and-resume/README.md)**: carry your work into a fresh session.
 3. **[Work breakdown and foreman](work-breakdown-and-foreman/README.md)**: have cheaper agents build a feature from GitHub issues.
 4. **[Hatch](hatch/README.md)**: find something worth building when you have no idea yet.
+5. **[Next up](next-up/README.md)**: learn what to work on next in a project, and why.
 
 <!-- nav -->
 ---
