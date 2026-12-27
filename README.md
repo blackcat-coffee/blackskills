@@ -4,7 +4,7 @@ A library of [Agent Skills](https://agentskills.io), grouped into categories. Ea
 
 | Category | Plugin | Skills |
 |---|---|---|
-| `ai` | `black-ai` | `skill-builder` (creates or updates a skill by interviewing you), `wrap` and `resume` (carry work into a fresh session), `blackskills-hello` (placeholder that proves the install works) |
+| `ai` | `black-ai` | `skill-builder` (creates or updates a skill by interviewing you), `skill-report` (reports a skill that did the wrong thing), `wrap` and `resume` (carry work into a fresh session), `blackskills-hello` (placeholder that proves the install works) |
 | `engineering` | `black-engineering` | `hatch` (finds something worth building and logs it as an issue), `next-up` (says what to do next in a project), `work-breakdown` (turns a request into GitHub issues) and `foreman` (runs cheaper coding agents on them; needs Python 3.11+, `gh` and at least one of OpenCode, Claude Code or Copilot CLI) |
 
 Per agent, use **one** route for a category: a plugin install or the link, not both.

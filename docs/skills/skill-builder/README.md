@@ -25,7 +25,7 @@ flowchart LR
 ## When to use it
 
 - You do a task often and want the agent to do it your way.
-- A skill did not do what you wanted.
+- A skill did not do what you wanted. [Report it](../skill-report/README.md) if you're working somewhere else.
 - You want to carry on with a skill you did not finish.
 
 ## What you get

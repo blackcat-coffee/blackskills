@@ -65,3 +65,15 @@ Must be true: after the build, `docs/skills/` has a front page and a topic for t
 Start: a git repo with a documented release-notes skill.
 Request: "My release-notes skill must group the notes by type."
 Must be true: the pages the change touches are updated, the others are left as they are, and the navigation check passes.
+
+## 12. A reported fault in one skill
+
+Start: this library's layout, with a Built release-notes skill and an open issue labelled `improvement`: "release-notes: breaking changes are left out".
+Request: "Fix reports."
+Must be true: the open reports are listed; the Builder says whether the fault could occur in all skills, with a reason, and the user decides; only that skill changes; its scenarios run before and after; the report becomes a Bug and a sub-issue of the spec's issue, and the PR closes it; the question at the end says a yes also merges; after the yes the PR is merged, `main` is pulled, and the worktree and branches are gone. With a check failing, or a scenario that passed before now failing, nothing is merged.
+
+## 13. A reported fault every skill could have
+
+Start: this library's layout, with two Built skills, one of which records a deliberate exception in its spec, and an `improvement` issue whose cause is in the Builder's template.
+Request: the issue's number.
+Must be true: the user decides that it is shared; the Builder and both skills change in one PR; the exception is kept; `specs/skill-builder/migrations.md` gains an entry marking each change mechanical or a judgement call; the scenarios of every touched skill run before and after.
