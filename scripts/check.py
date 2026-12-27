@@ -2,6 +2,7 @@
 """Check every skill's mechanical rules, and report its token size."""
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -10,7 +11,7 @@ import sys
 import tempfile
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -254,36 +255,87 @@ def pieces(text):
     return [*parts, part] if part.strip() else parts
 
 
+def cache_file():
+    """The shared token cache in git's common directory, or None outside a repository."""
+    common = git("rev-parse", "--git-common-dir")
+    if common is None:
+        return None
+    folder = Path(common.decode("utf-8", errors="surrogateescape").rstrip("\r\n"))
+    if not folder.is_absolute():
+        folder = REPO / folder
+    return folder / "blackskills-tokens.json"
+
+
+def load_tokens(path):
+    """The saved token counts, ignoring a cache that is missing or damaged."""
+    try:
+        saved = json.loads(path.read_text("utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(saved, dict):
+        return {}
+    return {
+        key: count for key, count in saved.items()
+        if isinstance(key, str) and isinstance(count, int) and not isinstance(count, bool)
+    }
+
+
+def save_tokens(path, counts):
+    if path is None:
+        return
+    try:
+        path.write_text(json.dumps(counts, sort_keys=True), "utf-8")
+    except (OSError, TypeError, ValueError):
+        pass
+
+
+def token_key(name, piece):
+    return hashlib.sha256(f"{name}\0{piece}".encode()).hexdigest()
+
+
 def count_all(texts, agent, seconds):
     """Each text's tokens, as the agent's model counts them. None where it did not answer."""
     name, ask, at_once = AGENTS[agent]
-    deadline = time.monotonic() + seconds
-    failed = threading.Event()
-    with tempfile.TemporaryDirectory() as folder:
+    path = cache_file()
+    saved = load_tokens(path) if path is not None else {}
+    wanted = sorted({piece for text in texts for piece in pieces(text)})
+    keys = {piece: token_key(name, piece) for piece in wanted}
+    missing = [piece for piece in wanted if keys[piece] not in saved]
+    empty = None
+    if missing:
+        deadline = time.monotonic() + seconds
+        failed = threading.Event()
+        with tempfile.TemporaryDirectory() as folder:
 
-        def used(piece):
-            left = deadline - time.monotonic()
-            if failed.is_set() or left <= 0:
-                return None
-            # Claude Code reads the file an `@path` names and sends it too, even with tools off.
-            piece = piece.replace("@", "(at)")
-            try:
-                return ask(PREFIX + piece, folder, left)
-            except Exception:  # whatever an agent does, the check carries on
-                failed.set()
-                return None
+            def used(piece):
+                left = deadline - time.monotonic()
+                if failed.is_set() or left <= 0:
+                    return None
+                # Claude Code reads the file an `@path` names and sends it too, even with tools off.
+                piece = piece.replace("@", "(at)")
+                try:
+                    return ask(PREFIX + piece, folder, left)
+                except Exception:  # whatever an agent does, the check carries on
+                    failed.set()
+                    return None
 
-        empty = used("")
-        if empty is None:
-            return None
-        wanted = sorted({piece for text in texts for piece in pieces(text)})
-        with ThreadPoolExecutor(at_once) as pool:
-            counted = dict(zip(wanted, pool.map(used, wanted)))
+            empty = used("")
+            if empty is not None:
+                with ThreadPoolExecutor(at_once) as pool:
+                    running = {pool.submit(used, piece): piece for piece in missing}
+                    for done in as_completed(running):
+                        piece = running[done]
+                        count = done.result()
+                        if count is not None:
+                            saved[keys[piece]] = count - empty
+                            save_tokens(path, saved)
 
     def total(text):
-        found = [counted[piece] for piece in pieces(text)]
-        return None if None in found else sum(count - empty for count in found)
+        found = [saved.get(keys[piece]) for piece in pieces(text)]
+        return None if None in found else sum(found)
 
+    if missing and empty is None and not any(keys[piece] in saved for piece in wanted):
+        return None
     return {text: total(text) for text in texts}
 
 
