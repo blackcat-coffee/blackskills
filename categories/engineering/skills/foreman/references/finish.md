@@ -10,17 +10,29 @@ Failing tests (exit 6): the merge stays. Make them a task of the fix round below
 
 ## 2. Review
 
-`$F route --review --writers <agents that wrote code, comma-separated> [--sensitive]`, then `$F review <parent> --agent <first>` and `wait`.
+`$F route --review <parent> --writers <agents that wrote code, comma-separated> [--since <sha>] [--sensitive]`, then `$F review <parent> --agent <first> [--since <sha>]` and `wait`.
+
+`route --review` applies the table to the diff's changed lines (`git diff --shortstat`, insertions plus deletions) and whether any issue of the run is `complex: yes`:
+
+| Changed lines | Complex logic | Reviewer |
+| --- | --- | --- |
+| up to 150 | yes | Opus, high effort |
+| 151 to 400 | yes | Opus, medium effort |
+| over 400 | yes | Sonnet, high effort |
+| any size | no | Sonnet, medium effort |
+
+Opus is used only for a small, complex diff.
 
 - Nothing listed, or a sensitive change and the reviewer keeps data: ask the user.
-- `plan` shows `reviewed up to: <sha>`: pass `--since <sha>`, so only new work is reviewed.
-- More than about 2000 changed lines (`git diff --shortstat`): review in parts with `--paths`.
+- If the user asks for a specific reviewer, pass `--agent <name>` to `review` instead of the table.
+- `plan` shows `reviewed up to: <sha>`: pass `--since <sha>` to both, so only new work is reviewed.
+- More than about 2000 changed lines: review in parts with `--paths`. The table still uses the whole diff, so every part gets Sonnet.
 
 Read the report file `wait` names. Then `$F reviewed <parent>`.
 
 ## 3. One fix round
 
-Put **all** findings in one new sub-issue of the parent ([how](mattpocock/sub-issues.md)), titled `Review fixes for #<parent>`, with the blocking ones as its tasks. Sections: `## Goal`, `## Files`, `## Test` (the full test command), `## Blocked by` (None), `## Worker` (tier, sensitive, agent). Dispatch and merge it like any other.
+Put **all** findings in one new sub-issue of the parent ([how](mattpocock/sub-issues.md)), titled `Review fixes for #<parent>`, with the blocking ones as its tasks. Sections: `## Goal`, `## Files`, `## Test` (the full test command), `## Blocked by` (None), `## Worker` (tier, sensitive, complex, agent). Dispatch and merge it like any other.
 
 No blocking findings: no issue. There is no second round, and no second review of the fix.
 

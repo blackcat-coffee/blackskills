@@ -27,7 +27,7 @@ Done when: you have each issue's state and what it lacks.
 Ask once, in one message, only what applies:
 
 - No config: which of the installed CLIs may be used. Then `$F config --write a,b`.
-- `MISSING` fields: propose each (tier, sensitive with a reason, agent from `$F route --tier T [--sensitive]`, files, test), and the full test command. Write the answer into the issue body in the format `work-breakdown` uses.
+- `MISSING` fields: propose each (tier, sensitive with a reason, complex with a reason, agent from `$F route --tier T [--sensitive]`, files, test), and the full test command. Write the answer into the issue body in the format `work-breakdown` uses.
 - `BLOCKED`: stop, and name the blocker.
 
 Sensitive means secrets, credentials, personal data or what the user marks confidential.
