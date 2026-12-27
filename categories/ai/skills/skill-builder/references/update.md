@@ -1,6 +1,6 @@
 # Updating a Built skill
 
-Only the change is new work: what it does not touch stays as it is. Each step of the skill still applies, with these differences.
+Only the change is new work: what it does not touch stays as it is. Each step of the skill still applies, with these differences. A change to the Builder itself also follows [Changing the Builder](#changing-the-builder).
 
 ## Look
 
@@ -35,3 +35,12 @@ Done when: spec, scenarios, skill and documentation agree, the version is raised
 - A review finding against a hand edit is put to the user in the report, and the lines stay as they are.
 - Run every scenario again: these are the "after" results. Fix what the change broke. One that failed before for a reason the change does not touch is reported, not fixed.
 - The report and the PR's Evidence show each scenario's before and after.
+
+## Changing the Builder
+
+Every change to the Builder, reported or not, adds an entry to `specs/skill-builder/migrations.md`: the new version, what changes in Built skills, and for each change one of:
+
+- **Mechanical:** apply it to Built skills without asking.
+- **Judgement:** rewrite, and leave it to show in the PR's diff.
+
+A Built skill's deliberate exceptions, recorded in its spec, are kept. Run the scenarios of every skill touched, before and after.

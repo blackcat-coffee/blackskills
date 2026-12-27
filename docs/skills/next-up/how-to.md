@@ -1,5 +1,5 @@
 <!-- nav -->
-← [Next up](README.md)
+← [Next up](README.md) · [Skill report →](../skill-report/README.md)
 
 [Docs](../README.md) › [Next up](README.md) › **How to find the next step**
 <!-- /nav -->
@@ -30,7 +30,7 @@ After you finish a step, ask again. It ticks the step off and marks the next one
 <!-- nav -->
 ---
 
-← [Next up](README.md)
+← [Next up](README.md) · [Skill report →](../skill-report/README.md)
 
 [Docs](../README.md) › [Next up](README.md) › **How to find the next step**
 <!-- /nav -->

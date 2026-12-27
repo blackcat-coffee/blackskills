@@ -2,7 +2,7 @@
 
 ## Goal
 
-Create or update a skill through an interview, with a spec and test scenarios that stay in the repo. Source: issues #2, #7, #8, #9, #10, #11, #29 and #32.
+Create or update a skill through an interview, with a spec and test scenarios that stay in the repo. Source: issues #2, #7, #8, #9, #10, #11, #29, #32 and #4.
 
 ## Decisions
 
@@ -25,7 +25,7 @@ Create or update a skill through an interview, with a spec and test scenarios th
 - One sub-agent on a small model reviews; the scenarios run in the main session. Five sub-agents cost $1.18 a build against $0.44 without (one run each), too much for the gain. The confirmation summary asks for the sub-agent, because without that the Builder did the review itself.
 - Every Built skill gets the two-axis code review, text-only ones too: on the Builder itself it found broken links and contradictions that the checks and tests missed. It runs before the scenarios, so they test the final text.
 - `scripts/check.py` checks the mechanical rules of every skill, with no exemptions. A borrowed file is one with a `source:`, or in `references/<owner>/`; its `licence:` line names the notice files beside it. A link must stay inside its skill folder, because skills are linked one folder at a time. The template's `##` and `###` headings are the only ones allowed; anything finer goes under `####`.
-- The PR is opened after the checks pass and before the user's yes, so there is something to say yes to; merging stays the user's. The confirmation summary asks for it, as for the sub-agent (a guess: unproven that the agent then pushes without asking again).
+- The PR is opened after the checks pass and before the user's yes, so there is something to say yes to; merging stays the user's, except for reported faults. The confirmation summary asks for it, as for the sub-agent (a guess: unproven that the agent then pushes without asking again).
 - A failed check or test stops the PR. A scenario that still fails does not; the Evidence section shows it.
 - `scripts/check.py` reports every skill's token size (description, main file, extra files) and any growth since `main`, and never fails because of it.
 - The agent the session runs in counts, never a count of characters: the input tokens it reports for the text, minus those for an empty one, with tools off. It needs no API key. Testing with local models is out of scope. Being about 100 tokens off is fine.
@@ -39,6 +39,11 @@ Create or update a skill through an interview, with a spec and test scenarios th
 - Uncommitted hand edits are asked about, because a new worktree leaves them behind.
 - "Before" results come from the changed scenarios run on the unchanged skill, so they also show that a new scenario can fail.
 - The version's last, middle or first number is raised for a fix, new behaviour, or a change users must adapt to (guess).
+- Reported faults (improvement requests, filed by [skill-report](../skill-report/spec.md)) are fixed only when the owner asks in this repo, never in the background (#4). Their rules are in `references/reports.md`, so other builds do not load them.
+- The owner decides whether a fault is one skill's or could occur in all; only the second changes the Builder.
+- A change to the Builder adds an entry to `migrations.md`, marking each change mechanical or judgement; a skill's deliberate exceptions are kept (#4).
+- For reported faults only, the yes to the finished PR also merges it, pulls `main` and cleans up, so the loop stays short (#4). Never with a failing check or a scenario newly failing.
+- One PR per report, unless two share a cause.
 
 ## Outside the skill
 

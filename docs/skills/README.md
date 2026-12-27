@@ -19,6 +19,7 @@ Read them in order, or jump to the one you need.
 3. **[Work breakdown and foreman](work-breakdown-and-foreman/README.md)**: have cheaper agents build a feature from GitHub issues.
 4. **[Hatch](hatch/README.md)**: find something worth building when you have no idea yet.
 5. **[Next up](next-up/README.md)**: learn what to work on next in a project, and why.
+6. **[Skill report](skill-report/README.md)**: report a skill that got it wrong, and get it fixed.
 
 <!-- nav -->
 ---
