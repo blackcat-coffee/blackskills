@@ -11,10 +11,10 @@ You need the `black-engineering` plugin [installed or linked](../../../README.md
 1. In your project, ask: `What should I work on next?`
 2. If you have a plan, it first shows what is done, out of order or missing. Decide each disagreement.
 3. It asks only what it can't find out, such as the goal if none is written down.
-4. Read the proposed order. Each item looks like this:
+4. Read the proposed order. Each item looks something like this example:
 
    ```text
-   - Save files (next)
+   - [ ] **Save files** (next)
      - Why: your work has to survive closing the app.
      - Why now: export reads the saved file, so it comes after.
      - Unlocks: export, undo across sessions.

@@ -21,7 +21,7 @@ The next thing to do in this project and what follows it, with reasons someone n
 - The code, tests, recent history, open and closed issues and pull requests.
 - The kind of project (app, library, tool, course, documents), which decides what "usable" and "try it" mean.
 
-With a saved plan, check again only what changed since it was last updated.
+With a saved plan, check again only what changed since its `Checked against` line: `git log <commit>..HEAD`, and the issues and pull requests updated since that date.
 
 Done when: you can say what exists, what is planned and what the goal is, or which of these is not written down.
 
@@ -71,8 +71,10 @@ Before saving:
 Show the plan issue as it will be. After approval:
 
 - `gh label create roadmap --force`
-- A saved plan: `gh issue edit` that issue. Tick what is done and move `(next)`.
+- A saved plan: `gh issue edit` that issue with the approved changes: tick what is done, move `(next)`, and add, remove or reorder items. Keep its decisions.
 - Otherwise: `gh issue create --label roadmap`, titled `Roadmap: <project>`, with the goal, the items, a link to each older plan and the decisions carried over from them.
+
+Either way the issue ends with `Checked against: <commit> on <date>`.
 
 Read it back with `gh issue view`. Without a working `gh`, give the plan as text and say why.
 

@@ -18,7 +18,7 @@ Source: [#38](https://github.com/blackcat-coffee/blackskills/issues/38).
 | Any kind of work, not only features | **Guess.** |
 | Each item: why, why now, what it unlocks, how to try it, confidence; terms explained | The user is not an expert in the test project's field and wants to know why it is the best next thing. |
 | Order: dependencies, then soonest usable, then the project's goal; field claims have sources | **Guess.** |
-| One plan issue labelled `roadmap`, next step marked; later runs update it | The next run must find it. |
+| One plan issue labelled `roadmap`, next step marked; later runs update it, checking only what changed since the commit and date it records | The next run must find it. |
 | The old plan stays, linked; its decisions carry over; disagreements are decided one by one | Earlier decisions are the user's. |
 | Owns what and order, never how it is built | A project may have its own pipeline. |
 | Hands off to that pipeline, else `work-breakdown` | Same reason. |

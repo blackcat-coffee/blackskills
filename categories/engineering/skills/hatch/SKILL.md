@@ -2,7 +2,7 @@
 name: hatch
 description: "Finds something worth building when the user has no idea yet, and logs the picked ideas as GitHub issues labelled `idea`. Use when the user asks what to build or make next outside a project, wants a new project or side project, or has a vague new idea to explore."
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Hatch
@@ -103,4 +103,4 @@ Done when: the user has the links, or knows nothing was logged.
 - Call a weak idea weak. No flattery.
 - State as fact only what you found; mark the rest as a guess.
 - Create or change nothing on GitHub before the user approves it.
-- The next feature of an existing project is not for this skill: say so.
+- The next feature of an existing project is not for this skill: that is `next-up`.
