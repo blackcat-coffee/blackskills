@@ -31,7 +31,7 @@ Ideas can be software, agent skills, courses or businesses. Each shows a rough e
 - You are curious about a field, even one you know little about.
 - You have a vague idea and want it tested before you forget it.
 
-It is not for choosing the next feature of a project you already have.
+For the next feature of a project you already have, use [next-up](../next-up/README.md).
 
 ## Common mistakes
 
