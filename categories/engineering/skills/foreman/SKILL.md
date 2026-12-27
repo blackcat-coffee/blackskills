@@ -38,12 +38,12 @@ Done when: `plan` shows nothing missing.
 
 1. `$F start <parent>`.
 2. `$F dispatch <parent> <issue>` for every unblocked issue until it reports the limit (exit 5). If the planned agent is busy, take another from `route --busy`, without paying for one unless no unpaid one is as suitable. A paid worker the user has not seen in a plan needs their yes.
-3. `$F wait <parent>`, in the background where you can. It returns as soon as a worker ends.
+3. `$F wait <parent>`, in the background where you can. It returns as soon as a worker ends; on exit 4 run it again.
 4. `done`: `$F merge <parent> <issue>`. Anything else: see [failures](references/failures.md).
 5. Run `plan` again, so added sub-issues are picked up, and repeat from 2.
 6. When all are merged, follow [finishing](references/finish.md): merge main, review, one fix round, PR.
 
-Inside Herdr (`HERDR_ENV=1`), offer once: `$F status <parent> --pane` shows the live table.
+Offer the live table once: inside Herdr (`HERDR_ENV=1`) `$F status <parent> --pane`, elsewhere give the user the `$F status <parent> --watch` command, written out in full.
 
 Done when: the PR is open, or you have stopped to ask.
 

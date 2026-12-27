@@ -149,7 +149,7 @@ def view_issue(number):
 
 
 def sub_issue_numbers(parent):
-    """The parent's sub-issues, or the issues its body lists where there are none."""
+    """The parent's sub-issues. Empty where it has none or GitHub offers no sub-issues."""
     result = run([os.environ.get("GH_BIN", "gh"), "api", "--paginate",
                   f"repos/{{owner}}/{{repo}}/issues/{parent}/sub_issues", "--jq", ".[].number"],
                  cwd=repo_root(), check=False)

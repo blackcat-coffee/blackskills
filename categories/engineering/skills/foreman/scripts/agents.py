@@ -58,7 +58,8 @@ def worker_env(provider, worktree):
 
 def copilot_home(real, worktree):
     """A Copilot folder with the login but no instructions or skills, trusting the worktree."""
-    own = cache_dir() / "copilot"
+    # One folder per worktree: parallel workers would overwrite each other's trust.
+    own = cache_dir() / "copilot" / re.sub(r"\W+", "-", str(worktree)).strip("-")
     own.mkdir(parents=True, exist_ok=True)
     skip = {"copilot-instructions.md", "skills", "config.json", "session-state", "logs", "chats",
             "session-store.db", "session-store.db-shm", "session-store.db-wal", "mcp-config.json"}

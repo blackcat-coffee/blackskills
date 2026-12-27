@@ -104,7 +104,7 @@ why = "Reading and research only, not for writing code"
 
 [models.builder-copilot]
 provider = "copilot"
-model = "auto"            # Copilot picks the real model per run; the planner relabels after it
+model = "auto"            # Copilot picks the real model per run; the report names it
 data = "retained"
 cost = "credits"
 fit = { S = "good", M = "good", L = "good" }

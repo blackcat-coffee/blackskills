@@ -56,7 +56,9 @@ The skill runs these; you rarely need them. They are subcommands of `scripts/for
 | `limits list`, `limits clear <provider>` | Usage limits it knows of |
 | `plan <parent>` | Each issue's state |
 
-Run state and worker logs are in `~/.cache/foreman/`.
+Run state and worker logs are in `~/.cache/foreman/`. In your repository it adds `.worktrees/` and `.foreman-test.sh` to `.git/info/exclude`.
+
+Token counts include what a worker re-reads on every turn, so they are far higher than the text it wrote.
 
 ## Coming from the old foreman
 

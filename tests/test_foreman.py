@@ -198,6 +198,21 @@ class OutcomeTest(ForemanTest):
         self.assertIn("does not list: other.txt", self.foreman("merge", 1, 2, code=6))
         self.foreman("dispatch", 1, 2, code=5)
 
+    def test_keeps_a_stalled_attempt_until_it_is_failed(self):
+        self.plan_issues(body("silent", 2))
+        self.run_worker()
+
+        self.assertIn("earlier attempt", self.foreman("dispatch", 1, 2, code=5))
+
+    def test_undoes_a_merge_when_the_full_tests_fail(self):
+        self.plan_issues(body("good", 2))
+        self.run_worker()
+        before = self.git("rev-parse", "feat/1-make-files")
+
+        self.assertIn("is undone", self.foreman("merge", 1, 2, "--full-test", "false", code=6))
+
+        self.assertEqual(self.git("rev-parse", "feat/1-make-files"), before)
+
     def test_refuses_blocked_parents_and_sensitive_issues_for_retaining_models(self):
         self.plan_issues(body("good", 2, sensitive="yes (reads a token)"), parent_blocked="#99")
         self.assertIn("BLOCKED until merged: #99", self.foreman("plan", 1))

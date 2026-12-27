@@ -6,6 +6,8 @@
 
 On a conflict (exit 7): `$F route --tier M`, `$F resolve <parent> --agent <strongest listed>`, `wait`, then `update` again. A conflict still there after one resolver goes to the user.
 
+Failing tests (exit 6): the merge stays. Make them a task of the fix round below.
+
 ## 2. Review
 
 `$F route --review --writers <agents that wrote code, comma-separated> [--sensitive]`, then `$F review <parent> --agent <first>` and `wait`.

@@ -1,6 +1,6 @@
 # Spec: foreman
 
-Runs cheaper coding agents on the sub-issues of a parent and opens one PR. Source: issue #34 and the Builder's interview of 2026-12-27. Its planner is [work-breakdown](../work-breakdown/spec.md). It replaces `foreman` in the old repository, which stays until this one has run a real feature.
+Runs cheaper coding agents on the sub-issues of a parent and opens one PR. Source: issue #34 and the Builder's interview of 2026-12-27. [work-breakdown](../work-breakdown/spec.md) makes its issues. It replaces `foreman` in the old repository, which stays until this one has run a real feature.
 
 ## Goal
 

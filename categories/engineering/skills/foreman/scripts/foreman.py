@@ -286,8 +286,8 @@ def cmd_dispatch(args):
     path = worktree_path(f"issue-{args.issue}")
     branch = issue_branch(parent, args.issue)
     previous = last_job(parent, args.issue)
-    if path.is_dir() and previous and (previous["result"] or {}).get("outcome") == "done" and not previous.get("counted"):
-        raise Fail(f"#{args.issue} has finished work: `merge` it, or `fail` it to start over", 5)
+    if path.is_dir() and previous and not previous.get("counted"):
+        raise Fail(f"#{args.issue} has an earlier attempt: `merge` it if it is done, else `fail` it first", 5)
     drop_worktree(path, branch)
     add_worktree(path, "-b", branch, branch_of(parent))
     rules = (HERE.parent / "references" / "worker-rules.md").read_text()
