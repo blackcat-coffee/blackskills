@@ -12,7 +12,7 @@
 # fit       per tier (S mechanical, M ordinary, L design-heavy): "good", "ok" or "poor".
 #           A missing tier is not allowed and "poor" is never picked. A model that merged under
 #           60% of 3 or more runs on a tier is skipped.
-# review    strong enough to review a whole change; the lowest number is picked first
+# review    1..4, the reviewer table: 1 Opus high, 2 Opus medium, 3 Sonnet high, 4 Sonnet medium
 #
 # Free OpenCode models are limited-time offers: check `opencode models` now and then.
 
@@ -151,6 +151,7 @@ data = "retained"
 cost = "paid"
 cost_rank = 6
 fit = { M = "good", L = "ok" }
+review = 4
 why = "Anthropic's start for well-specified agentic coding on Sonnet"
 
 [models.claude-sonnet-high]
@@ -161,8 +162,19 @@ data = "retained"
 cost = "paid"
 cost_rank = 10
 fit = { L = "good" }
-review = 2
+review = 3
 why = "Hard or long issues, merge conflicts, last step of escalation"
+
+[models.claude-opus-medium]
+provider = "claude"
+model = "claude-opus-5-6"
+effort = "medium"
+data = "retained"
+cost = "paid"
+cost_rank = 15
+fit = {}
+review = 2
+why = "Reviews only"
 
 [models.claude-opus-high]
 provider = "claude"

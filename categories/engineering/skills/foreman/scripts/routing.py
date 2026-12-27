@@ -123,17 +123,25 @@ def rank(cfg, tier, sensitive=False, busy=(), no_paid=False, no_trial=False):
     return [(c["name"], c["reason"]) for c in found], skipped
 
 
-def reviewers(cfg, sensitive=False, writers=()):
-    """Models strong enough to review, those that wrote none of the code first."""
+def review_rank(lines, complex):
+    """The rank in models.toml that the reviewer table picks for this diff."""
+    if not complex:
+        return 4
+    return 1 if lines <= 150 else 2 if lines <= 400 else 3
+
+
+def reviewers(cfg, sensitive=False, writers=(), lines=0, complex=False):
+    """The reviewer the table picks, those that wrote none of the code first."""
+    rank = review_rank(lines, complex)
     found = []
     for name, model in cfg["models"].items():
-        if "review" not in model or limit_of(name, model["provider"]):
+        if model.get("review") != rank or limit_of(name, model["provider"]):
             continue
         if sensitive and model.get("data") != "zero-retention":
             continue
         wrote = model.get("model") in [cfg["models"].get(w, {}).get("model") for w in writers]
-        found.append((wrote, model["review"], name))
-    return [(name, "also wrote code here" if wrote else "wrote none of the code") for wrote, _, name in sorted(found)]
+        found.append((wrote, name))
+    return [(name, "also wrote code here" if wrote else "wrote none of the code") for wrote, name in sorted(found)]
 
 
 def next_worker(cfg, agent, tier, attempts, sensitive=False):

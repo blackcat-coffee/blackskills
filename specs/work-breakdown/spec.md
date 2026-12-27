@@ -10,7 +10,7 @@ Sub-issues so clear that a cheap agent builds each one without asking. The occas
 
 - The parent issue replaces the brief file, so there is one place to write answers to.
 - Questions come first; nothing is created before the user approves the plan table.
-- Each sub-issue carries tier, sensitivity with a reason, agent, files, test and blockers, under fixed headings the `foreman` command reads. Routing is in the body, not in labels: one place. Labels only mark parents and show a sub-issue's state.
+- Each sub-issue carries tier, sensitivity with a reason, complexity of the logic with a reason, agent, files, test and blockers, under fixed headings the `foreman` command reads. Complexity is about careful review of logic, not diff size; `foreman` uses it with the diff size to pick the reviewer. Routing is in the body, not in labels: one place. Labels only mark parents and show a sub-issue's state.
 - Sensitive means secrets, credentials and personal data; code is not.
 - Open parents (label `work-breakdown`) are compared with the request; overlap becomes "blocked by".
 - Above about 15 sub-issues it proposes several parents (guess).
