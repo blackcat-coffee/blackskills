@@ -29,6 +29,9 @@ _Avoid_: builder, subagent
 A parent issue with its sub-issues, and the skill that writes them.
 _Avoid_: feature brief, plan
 
+**Idea**:
+Something worth building that has no project yet, kept as an issue labelled `idea` until the user picks it up.
+
 **Category**:
 A themed group of skills, such as engineering, cloud engineering or second brain.
 _Avoid_: domain, bucket, pack

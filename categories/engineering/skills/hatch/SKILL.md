@@ -33,7 +33,7 @@ Ask in one short message, skipping what the user already said:
 
 If the repo they name already exists, read its ideas as in Look. Offer any open idea that fits, to pick up instead of starting fresh.
 
-Done when: you have something to start from. "Nothing comes to mind" is enough: start wide.
+Done when: each question is answered or waved off. "Nothing comes to mind" is enough: start wide.
 
 ### 3. Do
 
@@ -41,11 +41,14 @@ Done when: you have something to start from. "Nothing comes to mind" is enough: 
 
 Give 5 to 7 ideas, one line each: what it is, for whom, and the **rough effort with AI assistants** (an evening, a weekend, weeks, months), marked as a guess. Then ask which pull and which do not.
 
+- In a field they name, search the web first for what people struggle with now.
 - Mix kinds: software, agent skills, courses, businesses.
 - Every idea must be achievable with AI assistants. Effort limits nothing; the user judges it.
 - Interest counts for more than experience, and learning is reason enough. Stay mostly near what they know, with one or two marked stretch ideas and what they would have to learn.
 
 Build each next batch on the reactions, from a new angle: an annoyance, something to learn, a field crossed with another, the opposite of an idea, something removed. After three batches without a spark, say so and offer to stop or to keep a half-idea.
+
+Done when: an idea sparks, or the user stops.
 
 #### Challenge
 
@@ -100,4 +103,4 @@ Done when: the user has the links, or knows nothing was logged.
 - Call a weak idea weak. No flattery.
 - State as fact only what you found; mark the rest as a guess.
 - Create or change nothing on GitHub before the user approves it.
-- Keep turns short.
+- The next feature of an existing project is not for this skill: say so.
