@@ -692,6 +692,18 @@ class SizeTest(LibraryTest):
 
         self.assertIn("Token size: not counted, Claude Code did not answer", self.report(CLAUDECODE="1"))
 
+    def test_failure_with_a_full_cache_still_reports_the_cached_counts(self):
+        folder = self.add_sized()
+        self.commit_on_main()
+        self.report(CLAUDECODE="1")
+        (folder / "references/more.md").write_text("y " * 20 + "z " * 10)
+        self.fake("claude", "sys.exit(1)")
+
+        out = self.report(CLAUDECODE="1")
+
+        self.assertIn("description 3, main file 100, extra files ?", out)
+        self.assertNotIn("did not answer", out)
+
 
 if __name__ == "__main__":
     unittest.main()
