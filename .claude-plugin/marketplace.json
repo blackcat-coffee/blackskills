@@ -11,7 +11,7 @@
     {
       "name": "black-engineering",
       "source": "./categories/engineering",
-      "description": "Skills for breaking work into GitHub issues and running cheaper coding agents on them."
+      "description": "Skills for finding what to build, breaking it into GitHub issues and running cheaper coding agents on them."
     }
   ]
 }
