@@ -1,0 +1,20 @@
+# Spec: work-breakdown
+
+Turns a request into a parent issue with sub-issues for the [foreman](../foreman/spec.md). Source: issue #34 and the Builder's interview of 2026-12-27. It replaces `feature-brief` from the old `foreman` repository.
+
+## Goal
+
+Sub-issues so clear that a cheap agent builds each one without asking. The occasion: the BlackCAD `format-v1` run, where questions already answered came back because nobody wrote the answers into the brief.
+
+## Decisions
+
+- The parent issue replaces the brief file, so there is one place to write answers to.
+- Questions come first; nothing is created before the user approves the plan table.
+- Each sub-issue carries tier, sensitivity with a reason, agent, files, test and blockers, under fixed headings the `foreman` command reads. State and routing are in the body, not in labels: one place.
+- Sensitive means secrets, credentials and personal data; code is not.
+- Open parents (label `work-breakdown`) are compared with the request; overlap becomes "blocked by".
+- Above about 15 sub-issues it proposes several parents (guess).
+- About 20 minutes of work per sub-issue (guess, from the old skill).
+- It can add sub-issues to an existing parent.
+- The agent may start it: it creates nothing without approval.
+- Grilling and the sub-issue rule are copied in (ADR 0001).

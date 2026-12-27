@@ -16,6 +16,7 @@ Read them in order, or jump to the one you need.
 
 1. **[Skill builder](skill-builder/README.md)**: make your own skill, or change one, by answering questions.
 2. **[Wrap and resume](wrap-and-resume/README.md)**: carry your work into a fresh session.
+3. **[Work breakdown and foreman](work-breakdown-and-foreman/README.md)**: have cheaper agents build a feature from GitHub issues.
 
 <!-- nav -->
 ---

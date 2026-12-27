@@ -1,0 +1,245 @@
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import unittest.mock
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent.parent / "categories/engineering/skills/foreman/scripts"
+sys.path.insert(0, str(SCRIPTS))
+
+FAKE_GH = '''#!/usr/bin/env python3
+import json, os, sys
+path = os.environ["FAKE_ISSUES"]
+data = json.load(open(path))
+args = sys.argv[1:]
+def option(name):
+    return [args[i + 1] for i, a in enumerate(args) if a == name]
+if args[:2] == ["issue", "view"]:
+    issue = data["issues"][args[2]]
+    print(json.dumps({**issue, "number": int(args[2]), "comments": []}))
+elif args[:2] == ["issue", "edit"]:
+    issue = data["issues"][args[2]]
+    issue["labels"] = sorted(set(issue.get("labels", [])) - set(option("--remove-label")) | set(option("--add-label")))
+elif args[0] == "api":
+    number = args[2].split("/")[-2]
+    print("\\n".join(str(n) for n in data["subs"].get(number, [])))
+elif args[:2] == ["pr", "list"]:
+    print(json.dumps(data.get("prs", [])))
+json.dump(data, open(path, "w"))
+'''
+
+# A worker whose behaviour is the first word of the issue's Goal.
+FAKE_CLAUDE = '''#!/usr/bin/env python3
+import json, os, re, subprocess, sys, time
+prompt = sys.argv[sys.argv.index("-p") + 1]
+number = re.search(r"# Issue #(\\d+)", prompt)
+act = re.search(r"## Goal\\n(\\w+)", prompt)
+act = act[1] if act else "review"
+def say(event):
+    print(json.dumps(event), flush=True)
+say({"type": "system", "subtype": "init", "model": "fake-model"})
+if act == "silent":
+    time.sleep(60)
+if act == "command":
+    say({"type": "assistant", "message": {"id": "c", "content": [
+        {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "slow test"}}]}})
+    time.sleep(3)
+    say({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1"}]}})
+    act = "good"
+if act == "limit":
+    say({"type": "result", "is_error": True, "result": "You've hit your usage limit"})
+    sys.exit(1)
+if act in ("good", "stray"):
+    name = f"file{number[1]}.txt" if act == "good" else "other.txt"
+    open(name, "w").write("done")
+    subprocess.run(["git", "add", name], check=True)
+    subprocess.run(["git", "commit", "-qm", "work"], check=True)
+say({"type": "assistant", "message": {"id": "m1", "usage": {"input_tokens": 900, "output_tokens": 100},
+     "content": [{"type": "text", "text": "Blocking: none"}]}})
+say({"type": "result", "result": "Blocking: none"})
+'''
+
+
+def body(act, number, blocked="None", agent="claude-sonnet-medium", sensitive="no (code only)"):
+    return (f"## Goal\n{act}\n\n## Files\n- file{number}.txt (new)\n\n## Test\n`test -f file{number}.txt`\n\n"
+            f"## Blocked by\n{blocked}\n\n## Worker\n- tier: M\n- sensitive: {sensitive}\n- agent: {agent}\n")
+
+
+class ForemanTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.repo = self.root / "repo"
+        self.repo.mkdir()
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        for name, source in (("gh", FAKE_GH), ("claude", FAKE_CLAUDE)):
+            (bin_dir / name).write_text(source)
+            (bin_dir / name).chmod(0o755)
+        self.issues = self.root / "issues.json"
+        self.env = {k: v for k, v in os.environ.items()
+                    if not k.startswith(("GIT_", "FOREMAN_", "XDG_", "HERDR"))}
+        self.env.update(
+            HOME=str(self.root), PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}", FAKE_ISSUES=str(self.issues),
+            GH_BIN=str(bin_dir / "gh"), FOREMAN_POLL="0.1", GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@e",
+            GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@e")
+        self.git("init", "-qb", "main")
+        self.git("commit", "-qm", "start", "--allow-empty")
+        self.configure()
+
+    def configure(self, extra=""):
+        path = self.root / ".config/foreman/workers.toml"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("[limits]\nmax_paid = 3\nsilence_min = 0.02\ntest_timeout_min = 0.2\n"
+                        f"[providers.claude]\n{extra}")
+
+    def plan_issues(self, *subs, parent_blocked="None"):
+        issues = {"1": {"title": "Make files", "state": "OPEN", "body":
+                        f"## Goal\nFiles.\n\n## Full tests\n`true`\n\n## Blocked by\n{parent_blocked}\n"},
+                  "99": {"title": "Earlier work", "state": "OPEN", "body": ""}}
+        for number, text in enumerate(subs, start=2):
+            issues[str(number)] = {"title": f"File {number}", "state": "OPEN", "body": text}
+        self.issues.write_text(json.dumps({"issues": issues, "subs": {"1": list(range(2, 2 + len(subs)))}}))
+
+    def git(self, *args, cwd=None):
+        return subprocess.run(["git", *args], cwd=cwd or self.repo, env=self.env, check=True,
+                              capture_output=True, text=True).stdout
+
+    def foreman(self, *args, code=0):
+        result = subprocess.run([sys.executable, str(SCRIPTS / "foreman.py"), *map(str, args)], cwd=self.repo,
+                                env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        return result.stdout + result.stderr
+
+    def labels(self, number):
+        return json.loads(self.issues.read_text())["issues"][str(number)].get("labels", [])
+
+    def run_worker(self, number=2):
+        self.foreman("start", 1)
+        self.foreman("dispatch", 1, number)
+        return self.foreman("wait", 1, "--timeout", 40)
+
+
+class FlowTest(ForemanTest):
+    def test_builds_merges_and_cleans_up_in_blocking_order(self):
+        self.plan_issues(body("good", 2), body("good", 3, blocked="#2"))
+
+        self.assertIn("waits=#2", self.foreman("plan", 1))
+        self.foreman("start", 1)
+        self.foreman("dispatch", 1, 3, code=5)
+        self.foreman("dispatch", 1, 2)
+        self.assertIn("#2 done", self.foreman("wait", 1, "--timeout", 40))
+        self.assertIn("merged", self.foreman("merge", 1, 2))
+        self.foreman("dispatch", 1, 3)
+        self.foreman("wait", 1, "--timeout", 40)
+        self.foreman("merge", 1, 3)
+
+        self.foreman("dispatch", 1, 3, code=5)
+        self.assertEqual(self.labels(3), ["merged"])
+        self.assertIn("#2 merged", self.foreman("plan", 1))
+        self.assertIn("file3.txt", self.git("ls-tree", "--name-only", "feat/1-make-files"))
+        self.assertIn("| #2 | fake-model | 1 | 1,000 |", self.foreman("report", 1))
+        self.foreman("cleanup", 1, code=3)
+        head = self.git("rev-parse", "feat/1-make-files").strip()
+        data = json.loads(self.issues.read_text())
+        self.issues.write_text(json.dumps({**data, "prs": [{"number": 5, "headRefOid": head}]}))
+        self.foreman("cleanup", 1)
+        self.assertNotIn("feat/1", self.git("branch", "--list"))
+
+    def test_reviews_only_with_a_read_only_worker_and_reports_the_file(self):
+        self.plan_issues(body("good", 2))
+        self.run_worker()
+        self.foreman("merge", 1, 2)
+
+        self.foreman("review", 1, "--agent", "claude-opus-high")
+        output = self.foreman("wait", 1, "--timeout", 40)
+
+        self.assertIn("review1 done", output)
+        report = Path(output.split("report: ")[1].splitlines()[0])
+        self.assertEqual(report.read_text(), "Blocking: none")
+
+
+class OutcomeTest(ForemanTest):
+    def test_stops_a_silent_worker_at_once_and_says_what_next(self):
+        self.plan_issues(body("silent", 2, agent="claude-haiku-high"))
+        began = time.monotonic()
+
+        self.assertIn("#2 stalled", self.run_worker())
+
+        self.assertLess(time.monotonic() - began, 30)
+        self.assertIn("retry claude-haiku-high", self.foreman("fail", 1, 2))
+        self.foreman("dispatch", 1, 2)
+        self.foreman("wait", 1, "--timeout", 40)
+        self.assertIn("escalate claude-sonnet-medium", self.foreman("fail", 1, 2))
+
+    def test_a_running_command_is_not_silence(self):
+        self.plan_issues(body("command", 2))
+        self.assertIn("#2 done", self.run_worker())
+
+    def test_a_usage_limit_is_marked_and_not_a_failure(self):
+        self.plan_issues(body("limit", 2))
+
+        self.assertIn("#2 limit", self.run_worker())
+
+        self.assertIn("provider:claude", self.foreman("limits", "list"))
+        self.assertIn("wait:", self.foreman("fail", 1, 2))
+        self.assertFalse((self.root / ".cache/foreman/worker-history.jsonl").exists())
+
+    def test_refuses_files_the_issue_does_not_list(self):
+        self.plan_issues(body("stray", 2))
+        self.run_worker()
+
+        self.assertIn("does not list: other.txt", self.foreman("merge", 1, 2, code=6))
+        self.foreman("dispatch", 1, 2, code=5)
+
+    def test_refuses_blocked_parents_and_sensitive_issues_for_retaining_models(self):
+        self.plan_issues(body("good", 2, sensitive="yes (reads a token)"), parent_blocked="#99")
+        self.assertIn("BLOCKED until merged: #99", self.foreman("plan", 1))
+        self.foreman("start", 1, code=5)
+
+        self.plan_issues(body("good", 2, sensitive="yes (reads a token)"))
+        self.foreman("start", 1)
+        self.assertIn("is sensitive", self.foreman("dispatch", 1, 2, code=2))
+
+    def test_lists_what_a_hand_written_issue_lacks(self):
+        self.plan_issues("Please make a file.")
+        self.assertIn("MISSING=tier,sensitive,agent,files,test", self.foreman("plan", 1))
+
+
+class UnitTest(unittest.TestCase):
+    def test_commits_keep_the_users_name_when_opencode_gets_an_empty_home(self):
+        import agents
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(["git", "init", "-q", tmp], check=True)
+            for key, value in (("name", "Someone"), ("email", "s@e")):
+                subprocess.run(["git", "-C", tmp, "config", f"user.{key}", value], check=True)
+            with unittest.mock.patch.dict(os.environ, {"FOREMAN_CACHE": tmp}):
+                for key in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL"):
+                    os.environ.pop(key, None)
+                env = agents.worker_env("opencode", tmp)
+        self.assertEqual((env["GIT_AUTHOR_NAME"], env["GIT_COMMITTER_EMAIL"]), ("Someone", "s@e"))
+
+    def test_workers_may_not_push_on_any_cli(self):
+        import agents
+        for provider in agents.PROVIDERS:
+            args, env = agents.command(provider, "m", None, "p", ["make test"])
+            self.assertIn("git push", " ".join(args) + json.dumps(env))
+            self.assertIn("make test", " ".join(args) + json.dumps(env))
+
+    def test_a_limit_is_read_from_errors_not_from_the_work(self):
+        import agents
+        progress = agents.Progress("copilot")
+        progress.feed({"type": "assistant.message", "data": {"content": "add a rate limit"}})
+        self.assertIsNone(agents.limit_in(progress, ""))
+        progress.feed({"type": "session.error", "data": {"errorCode": "quota_exceeded", "message": "over"}})
+        self.assertIn("quota_exceeded", agents.limit_in(progress, ""))
+
+
+if __name__ == "__main__":
+    unittest.main()

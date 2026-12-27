@@ -1,0 +1,176 @@
+# The model catalog: every worker model foreman knows, what it is good for and what it costs.
+# Maintained with the skill. The user's workers.toml says which providers they have
+# ([providers.<name>]) and may override single fields per model ([models.<name>]).
+#
+# provider  opencode, copilot or claude (the CLI that runs the worker)
+# model     model id passed to the CLI
+# effort    Claude only
+# data      "zero-retention", "retained", "trains" or "trial-only". Sensitive issues go only
+#           to "zero-retention".
+# cost      "free", "credits" or "paid", tried in that order
+# cost_rank paid only: draw on the subscription; the lowest suitable one goes first
+# fit       per tier (S mechanical, M ordinary, L design-heavy): "good", "ok" or "poor".
+#           A missing tier is not allowed and "poor" is never picked. A model that merged under
+#           60% of 3 or more runs on a tier is skipped.
+# review    strong enough to review a whole change; the lowest number is picked first
+#
+# Free OpenCode models are limited-time offers: check `opencode models` now and then.
+
+escalation = ["builder-hy4", "builder-deepseek", "builder-copilot", "claude-haiku-high", "claude-sonnet-medium", "claude-sonnet-high"]
+
+# ---------- OpenCode (free, daily limits with a reset time in the error) ----------
+
+[models.builder-deepseek]
+provider = "opencode"
+model = "opencode/deepseek-v4.1-flash-free"
+data = "zero-retention"
+cost = "free"
+fit = { S = "good", M = "good" }
+why = "Merged 7 of 8 M issues on omamodel"
+
+[models.builder-hy4]
+provider = "opencode"
+model = "opencode/hy4-flash-free"
+data = "zero-retention"
+cost = "free"
+fit = { S = "good", M = "ok" }
+why = "Good on S issues; long files and images (1M context)"
+
+[models.builder-mimo]
+provider = "opencode"
+model = "opencode/mimo-v2.6-flash-free"
+data = "zero-retention"
+cost = "free"
+fit = { S = "ok", M = "ok" }
+why = "Fast flash model, little history yet"
+
+[models.builder-flint]
+provider = "opencode"
+model = "opencode/flint-v1.1-free"
+data = "trains"
+cost = "free"
+fit = { S = "poor", M = "poor" }
+why = "Misread the project name (omamodel as omodel); a small paid model is better"
+
+[models.builder-iceman]
+provider = "opencode"
+model = "opencode/iceman-free"
+data = "trains"
+cost = "free"
+fit = { S = "ok", M = "ok" }
+why = "Stealth model, untested"
+
+[models.builder-big-pickle]
+provider = "opencode"
+model = "opencode/big-pickle"
+data = "trains"
+cost = "free"
+fit = { S = "ok", M = "ok" }
+why = "Stealth model, untested"
+
+[models.builder-subq-savant]
+provider = "opencode"
+model = "opencode/subq-savant-1.4-free"
+data = "retained"
+cost = "free"
+fit = { S = "ok", M = "ok" }
+why = "Untested; own daily request limit"
+
+[models.builder-nemotron-lightning]
+provider = "opencode"
+model = "opencode/nemotron-3.5-lightning-free"
+data = "trial-only"
+cost = "free"
+fit = { S = "ok" }
+why = "Small fast model, mechanical issues only"
+
+[models.builder-nemotron-super-vl]
+provider = "opencode"
+model = "opencode/nemotron-3.5-super-vl-free"
+data = "trial-only"
+cost = "free"
+fit = { S = "ok", M = "ok" }
+why = "Vision-language model (screenshots, images), untested"
+
+[models.reader-muse]
+provider = "opencode"
+model = "opencode/muse-ember-1.1-free"
+data = "retained"
+cost = "free"
+fit = {}
+why = "Reading and research only, not for writing code"
+
+# ---------- Copilot (AI credits: monthly budget, plus session and weekly rate limits) ----------
+
+[models.builder-copilot]
+provider = "copilot"
+model = "auto"            # Copilot picks the real model per run; the planner relabels after it
+data = "retained"
+cost = "credits"
+fit = { S = "good", M = "good", L = "good" }
+why = "Merged all its omamodel issues, L included"
+
+# ---------- Claude (subscription: 5-hour and weekly limits) ----------
+# Claude M ratings below Sonnet-medium are unproven: after 3 runs on M, rate by the result.
+
+[models.claude-haiku-medium]
+provider = "claude"
+model = "claude-haiku-5-5"
+effort = "medium"
+data = "retained"
+cost = "paid"
+cost_rank = 1
+fit = { S = "ok" }
+why = "Cheapest Claude; medium is Anthropic's start for agentic coding on Haiku"
+
+[models.claude-haiku-high]
+provider = "claude"
+model = "claude-haiku-5-5"
+effort = "high"
+data = "retained"
+cost = "paid"
+cost_rank = 2
+fit = { S = "good", M = "ok" }
+why = "Haiku with more checking; for longer agent tasks. M is unproven: see the note on Claude M ratings"
+
+[models.claude-sonnet-low]
+provider = "claude"
+model = "claude-sonnet-5-6"
+effort = "low"
+data = "retained"
+cost = "paid"
+cost_rank = 4
+fit = { S = "good", M = "ok" }
+why = "Sonnet on a budget; checks its work less"
+
+[models.claude-sonnet-medium]
+provider = "claude"
+model = "claude-sonnet-5-6"
+effort = "medium"
+data = "retained"
+cost = "paid"
+cost_rank = 6
+fit = { M = "good", L = "ok" }
+why = "Anthropic's start for well-specified agentic coding on Sonnet"
+
+[models.claude-sonnet-high]
+provider = "claude"
+model = "claude-sonnet-5-6"
+effort = "high"
+data = "retained"
+cost = "paid"
+cost_rank = 10
+fit = { L = "good" }
+review = 2
+why = "Hard or long issues, merge conflicts, last step of escalation"
+
+[models.claude-opus-high]
+provider = "claude"
+model = "claude-opus-5-6"
+effort = "high"
+data = "retained"
+cost = "paid"
+cost_rank = 20
+fit = {}
+review = 1
+why = "Reviews only"

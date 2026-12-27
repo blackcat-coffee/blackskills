@@ -1,0 +1,19 @@
+# When a worker does not deliver
+
+`wait` names the outcome: `failed`, `stalled`, `overtime`, `limit` or `stopped`. A `merge` that refuses (exit 6) is a failure too.
+
+Run `$F fail <parent> <issue>`. It removes the attempt and answers:
+
+| Answer | Do |
+| --- | --- |
+| `retry <agent>` | `dispatch` with `--agent <agent>` |
+| `escalate <agent>` | the same; tell the user if it is paid |
+| `switch <agent>` | a usage limit, not a failure: `dispatch` with it and tell the user |
+| `wait: …` | `$F limits list`, tell the user when it resets |
+| `give-up` | keep working on the issues that do not depend on it, then stop and ask. No PR. |
+
+- The worker says the issue cannot be done: `fail --impossible`, then ask the user. Do not retry.
+- A refused merge for files outside the list: if the file plainly belongs to the issue, ask the user before adding it to `## Files`.
+- Merge conflict (exit 7 from `merge`): `fail`, then `dispatch` again: the new worktree starts from the merged branch.
+- The user says a provider is at its limit: `$F limits mark <provider>`. `limits clear` undoes it.
+- The user says a worker is stuck: `$F stop <parent> <issue>`.

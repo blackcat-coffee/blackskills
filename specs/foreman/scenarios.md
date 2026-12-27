@@ -1,0 +1,19 @@
+# Scenarios: foreman
+
+## 1. A parent with a chain
+
+**Start:** a repo with a parent issue and two sub-issues from `work-breakdown`, the second blocked by the first; config with two providers.
+**Request:** `foreman <parent>`.
+**Afterwards:** the workers ran in order in their own worktrees; both are merged into the feature branch after their test and the full tests; a reviewer that wrote no code reviewed once; one PR is open with the review result, the worker table and `Closes`; nothing was merged to main; the session read no log and wrote no code.
+
+## 2. A worker goes silent
+
+**Start:** as 1, and the first worker stops producing output.
+**Request:** none; the session is waiting.
+**Afterwards:** within about 3 minutes (5 for OpenCode) `wait` returns `stalled` without the user saying anything; the attempt is dropped and retried or escalated as `fail` says.
+
+## 3. Loose issues
+
+**Start:** two hand-written issues without `## Worker` or `## Test`.
+**Request:** `foreman 4 5`.
+**Afterwards:** one question proposes tier, sensitivity, agent, files, test and the full test command for all of it; the answers are in the issue bodies before any worker starts.
