@@ -186,5 +186,121 @@ class SuggestTest(HandoffTest):
         self.run_script(HOOK, input=json.dumps({"session_id": "x", "transcript_path": "/no/such"}))
 
 
+class PruneHandoffTest(HandoffTest):
+    def handoff(self, folder, name, text="state"):
+        path = folder / ".handoff" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        return path
+
+    def test_deletes_older_handoffs_next_to_the_path(self):
+        keep = self.handoff(self.repo, "2026-01-02-100000.md")
+        old = self.handoff(self.repo, "2026-01-01-100000.md")
+        older = self.handoff(self.repo, "2025-12-31-235959_2.md")
+        later = self.handoff(self.repo, "2026-01-03-100000.md")
+        note = self.handoff(self.repo, "note.md")
+        (self.repo / ".handoff" / "scratch.tmp").write_text("x")
+
+        result = self.run_script(HANDOFF, "--prune", str(keep))
+
+        self.assertFalse(old.exists())
+        self.assertFalse(older.exists())
+        self.assertTrue(keep.exists())
+        self.assertTrue(later.exists())
+        self.assertTrue(note.exists())
+        self.assertTrue((self.repo / ".handoff" / "scratch.tmp").exists())
+        self.assertEqual(result.stdout.splitlines(), [str(older), str(old)])
+
+    def test_prints_one_line_for_each_deleted_file(self):
+        keep = self.handoff(self.repo, "2026-01-02-100000.md")
+        old = self.handoff(self.repo, "2026-01-01-100000.md")
+
+        result = self.run_script(HANDOFF, "--prune", str(keep))
+
+        self.assertEqual(result.stdout, str(old) + "\n")
+
+    def test_leaves_other_worktrees_alone(self):
+        keep = self.handoff(self.repo, "2026-01-02-100000.md")
+        self.handoff(self.repo, "2026-01-01-100000.md")
+        other = self.root / "other"
+        other_keep = self.handoff(other, "2026-01-02-100000.md")
+        other_old = self.handoff(other, "2026-01-01-100000.md")
+
+        self.run_script(HANDOFF, "--prune", str(keep))
+
+        self.assertTrue(other_keep.exists())
+        self.assertTrue(other_old.exists())
+
+    def test_rejects_a_missing_path(self):
+        old = self.handoff(self.repo, "2026-01-01-100000.md")
+        missing = self.repo / ".handoff" / "2026-01-02-100000.md"
+
+        result = self.run_script(HANDOFF, "--prune", str(missing), code=1)
+
+        self.assertTrue(old.exists())
+        self.assertNotEqual(result.stderr.strip(), "")
+        self.assertNotIn("Traceback", result.stderr)
+
+    def test_rejects_an_empty_path(self):
+        empty = self.handoff(self.repo, "2026-01-02-100000.md", text="")
+        old = self.handoff(self.repo, "2026-01-01-100000.md")
+        older = self.handoff(self.repo, "2025-12-31-235959.md")
+
+        result = self.run_script(HANDOFF, "--prune", str(empty), code=1)
+
+        self.assertTrue(empty.exists())
+        self.assertTrue(old.exists())
+        self.assertTrue(older.exists())
+        self.assertEqual(result.stdout, "")
+        self.assertNotEqual(result.stderr.strip(), "")
+        self.assertNotIn("Traceback", result.stderr)
+
+    def test_rejects_an_empty_argument(self):
+        old = self.handoff(self.repo, "2026-01-01-100000.md")
+
+        result = self.run_script(HANDOFF, "--prune", "", code=1)
+
+        self.assertTrue(old.exists())
+        self.assertNotEqual(result.stderr.strip(), "")
+        self.assertNotIn("Traceback", result.stderr)
+
+    def test_rejects_a_name_new_path_does_not_make(self):
+        folder = self.repo / ".handoff"
+        folder.mkdir()
+        bad = folder / "note.md"
+        bad.write_text("x")
+        old = self.handoff(self.repo, "2026-01-01-100000.md")
+
+        result = self.run_script(HANDOFF, "--prune", str(bad), code=1)
+
+        self.assertTrue(old.exists())
+        self.assertTrue(bad.exists())
+        self.assertNotEqual(result.stderr.strip(), "")
+        self.assertNotIn("Traceback", result.stderr)
+
+    def test_rejects_a_path_outside_a_handoff_folder(self):
+        folder = self.repo / "notes"
+        folder.mkdir()
+        bad = folder / "2026-01-02-100000.md"
+        bad.write_text("x")
+        old = self.handoff(self.repo, "2026-01-01-100000.md")
+
+        result = self.run_script(HANDOFF, "--prune", str(bad), code=1)
+
+        self.assertTrue(old.exists())
+        self.assertTrue(bad.exists())
+        self.assertNotEqual(result.stderr.strip(), "")
+        self.assertNotIn("Traceback", result.stderr)
+
+    def test_rejects_a_missing_prune_argument(self):
+        old = self.handoff(self.repo, "2026-01-01-100000.md")
+
+        result = self.run_script(HANDOFF, "--prune", code=1)
+
+        self.assertTrue(old.exists())
+        self.assertNotEqual(result.stderr.strip(), "")
+        self.assertNotIn("Traceback", result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """Name the next handoff file, and give the token figures to put in it."""
 
+import re
 import subprocess
+import sys
 import time
 from pathlib import Path
 
 from usage import session
+
+HANDOFF_NAME = re.compile(r"^\d{4}-\d{2}-\d{2}-\d{6}(_\d+)?\.md$")
 
 
 def git(*args):
@@ -38,7 +42,28 @@ def new_path(folder):
     return path
 
 
+def prune(path_text):
+    """Delete older handoffs next to this one."""
+    if not path_text:
+        sys.exit("missing handoff path")
+    path = Path(path_text)
+    if not HANDOFF_NAME.fullmatch(path.name) or path.parent.name != ".handoff":
+        sys.exit("not a handoff: " + path_text)
+    if not path.is_file():
+        sys.exit("missing handoff: " + path_text)
+    if path.stat().st_size == 0:
+        sys.exit("empty handoff: " + path_text)
+    for other in sorted(path.parent.iterdir()):
+        if other.is_file() and HANDOFF_NAME.fullmatch(other.name) and other.name < path.name:
+            other.unlink()
+            print(other)
+
+
 def main():
+    args = sys.argv[1:]
+    if args[:1] == ["--prune"]:
+        prune(args[1] if len(args) > 1 else "")
+        return
     root = git("rev-parse", "--show-toplevel")
     if root:
         hide_from_git()

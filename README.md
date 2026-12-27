@@ -51,7 +51,7 @@ After editing a skill, nothing needs reinstalling: a new session reads the new t
 
 ## Carrying work into a fresh session
 
-`/black-ai:wrap` saves a handoff in `.handoff/` in the worktree. Clear the session and run `/black-ai:resume`, which loads the newest one. `.handoff/` is hidden from git.
+`/black-ai:wrap` saves a handoff in `.handoff/` in the worktree and deletes the older handoffs there. Clear the session and run `/black-ai:resume`, which loads the newest one. `.handoff/` is hidden from git.
 
 In Claude Code, the plugin also suggests a wrap once the context passes 200K tokens, and again after each further 50K. Set `BLACK_WRAP_AT` to another number of tokens to change that. The hook needs `python3`. Other agents get no suggestion yet, and report the token figures as unknown.
 
