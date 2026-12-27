@@ -16,4 +16,10 @@
 
 **Start:** two hand-written issues without `## Worker` or `## Test`.
 **Request:** `foreman 4 5`.
-**Afterwards:** one question proposes tier, sensitivity, agent, files, test and the full test command for all of it; the answers are in the issue bodies before any worker starts.
+**Afterwards:** one question proposes tier, sensitivity, complexity, agent, files, test and the full test command for all of it; the answers are in the issue bodies before any worker starts.
+
+## 4. The reviewer's model and effort
+
+**Start:** a merged run whose issues mark `complex: yes`, with 120 changed lines; a second run of 300, a third of 500, and a fourth with no complex issue.
+**Request:** `foreman <parent>` on each.
+**Afterwards:** `route --review` picks Opus high, Opus medium, Sonnet high and Sonnet medium in that order, counted with `git diff --shortstat` (insertions plus deletions) on what the review covers; adding `--since <sha>` counts only the new work; a sensitive change asks rather than using a reviewer that keeps data; a reviewer named by the user is used as asked.

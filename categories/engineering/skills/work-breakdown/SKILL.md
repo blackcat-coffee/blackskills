@@ -38,10 +38,11 @@ Cut the work into sub-issues of about 20 minutes each. Give each:
 
 - **tier**: `S` mechanical, `M` ordinary, `L` design-heavy or across many files
 - **sensitive**: `yes` or `no`, always with a reason. Secrets, credentials and personal data are; code is not.
+- **complex**: `yes` or `no`, always with a reason. `yes` when the logic needs careful review (subtle algorithms, state, security, concurrency); `no` for routine or mechanical code.
 - **agent**: the first line of `foreman.py route --tier T [--sensitive]`. A paid one says why. Add `--no-trial` after the first trial.
 - the files it changes, one test command, and what blocks it. Two sub-issues that change the same file block one another.
 
-Show one table: title, tier, sensitive, agent and why, files, test, blocked by. Below it, name each open parent this work overlaps with or builds on: it becomes "blocked by". Above about 15 sub-issues, propose several parents; the user may decline. Create nothing until the user approves.
+Show one table: title, tier, sensitive, complex, agent and why, files, test, blocked by. Below it, name each open parent this work overlaps with or builds on: it becomes "blocked by". Above about 15 sub-issues, propose several parents; the user may decline. Create nothing until the user approves.
 
 Then create them in the format of [the issue templates](references/issues.md), the parent first.
 

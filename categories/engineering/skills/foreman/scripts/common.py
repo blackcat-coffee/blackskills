@@ -47,6 +47,12 @@ def git(*args, cwd=None, check=True):
     return run(["git", *args], cwd=cwd, check=check).stdout.strip()
 
 
+def diff_lines(base, cwd=None):
+    """Insertions plus deletions of `git diff --shortstat base...HEAD`."""
+    stat = git("diff", "--shortstat", f"{base}...HEAD", cwd=cwd)
+    return sum(int(n) for n in re.findall(r"(\d+) (?:insertions?\(\+\)|deletions?\(-\))", stat))
+
+
 def gh(*args, cwd=None, check=True):
     return run([os.environ.get("GH_BIN", "gh"), *args], cwd=cwd or repo_root(), check=check).stdout
 
@@ -119,7 +125,7 @@ def numbers_in(text):
 def parse_issue(data):
     """The fields foreman needs from an issue, and which of them are missing."""
     parts = sections(data.get("body"))
-    worker = dict(re.findall(r"^[-*]\s*(tier|sensitive|agent)\s*:\s*(.+?)\s*$", parts.get("worker", ""),
+    worker = dict(re.findall(r"^[-*]\s*(tier|sensitive|complex|agent)\s*:\s*(.+?)\s*$", parts.get("worker", ""),
                              re.MULTILINE | re.IGNORECASE))
     worker = {key.lower(): value.strip("`") for key, value in worker.items()}
     files = []
@@ -127,11 +133,13 @@ def parse_issue(data):
         if item := re.match(r"\s*[-*]\s+`?([^`\s]+)`?", line):
             files.append(item[1])
     sensitive = worker.get("sensitive", "").lower()
+    complexity = worker.get("complex", "").lower()
     issue = {
         "number": data["number"], "title": data.get("title", ""), "body": data.get("body") or "",
         "state": data.get("state", "OPEN").upper(),
         "tier": worker.get("tier", "").upper()[:1],
         "sensitive": True if sensitive.startswith("yes") else False if sensitive.startswith("no") else None,
+        "complex": True if complexity.startswith("yes") else False if complexity.startswith("no") else None,
         "agent": worker.get("agent", ""),
         "files": files,
         "test": command_in(parts.get("test", "")),
@@ -140,7 +148,8 @@ def parse_issue(data):
     }
     issue["missing"] = [name for name, absent in (
         ("tier", issue["tier"] not in TIERS), ("sensitive", issue["sensitive"] is None),
-        ("agent", not issue["agent"]), ("files", not files), ("test", not issue["test"])) if absent]
+        ("complex", issue["complex"] is None), ("agent", not issue["agent"]),
+        ("files", not files), ("test", not issue["test"])) if absent]
     return issue
 
 

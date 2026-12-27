@@ -18,7 +18,7 @@ if sys.version_info < (3, 11):
 import agents
 import jobs
 import routing
-from common import (HERE, TIERS, Fail, config, config_files, gh, git, repo_root, run, set_state,
+from common import (HERE, TIERS, Fail, config, config_files, diff_lines, gh, git, repo_root, run, set_state,
                     sub_issue_numbers, user_config_path, view_issue)
 
 # A worker's shell is limited to a list of commands, which a test with a pipe never matches: it runs a script.
@@ -118,6 +118,11 @@ def full_test(parent, given):
     return command
 
 
+def diff_base(feature, since=None):
+    return since or git("merge-base", "origin/HEAD", "HEAD", cwd=feature, check=False) \
+        or git("merge-base", "main", "HEAD", cwd=feature)
+
+
 def shell_test(command, cwd, minutes):
     """Run a test command. Returns whether it passed and the last lines of its output."""
     try:
@@ -200,10 +205,38 @@ def cmd_config(args):
     print(" ".join(f"{k}={cfg['limits'][k]}" for k in ("max_parallel", "max_paid", "max_attempts")))
 
 
+def yes_no(value):
+    if isinstance(value, bool):
+        return value
+    if value.lower() in ("yes", "y", "true", "1"):
+        return True
+    if value.lower() in ("no", "n", "false", "0"):
+        return False
+    raise argparse.ArgumentTypeError("give yes or no")
+
+
+def reviewer_for(cfg, parent, since, sensitive, writers, lines=None, complex=None):
+    """The reviewer the table picks for a run, from the diff size and its issues."""
+    feature = feature_worktree(parent)
+    if lines is None:
+        lines = diff_lines(diff_base(feature, since), cwd=feature)
+    if complex is None:
+        complex = any(view_issue(n)["complex"] for n in [parent, *members(parent)])
+    return routing.reviewers(cfg, sensitive, writers, lines, complex)
+
+
 def cmd_route(args):
     cfg = settings()
     if args.review:
-        found, skipped = routing.reviewers(cfg, args.sensitive, args.writers.split(",")), []
+        sensitive = args.sensitive or bool(args.parent and any(
+            view_issue(n)["sensitive"] for n in members(args.parent)))
+        if args.parent and (args.lines is None or args.complex is None):
+            found = reviewer_for(cfg, args.parent, args.since, sensitive, args.writers.split(","),
+                                 args.lines, args.complex)
+        else:
+            found = routing.reviewers(cfg, sensitive, args.writers.split(","), args.lines or 0,
+                                      bool(args.complex))
+        skipped = []
     else:
         if args.tier not in TIERS:
             raise Fail("give --tier S, M or L, or --review", 2)
@@ -242,6 +275,7 @@ def cmd_plan(args):
             state = job["result"]["outcome"] if job["result"] else "running"
         line = (f"#{number} {state} tier={issue['tier'] or '?'} "
                 f"sensitive={ {True: 'yes', False: 'no', None: '?'}[issue['sensitive']] } "
+                f"complex={ {True: 'yes', False: 'no', None: '?'}[issue['complex']] } "
                 f"agent={issue['agent'] or '?'}")
         if waits:
             line += f" waits={','.join(f'#{n}' for n in waits)}"
@@ -498,8 +532,7 @@ def cmd_resolve(args):
 def cmd_review(args):
     cfg, parent = settings(), args.parent
     feature = feature_worktree(parent)
-    base = args.since or git("merge-base", "origin/HEAD", "HEAD", cwd=feature, check=False) \
-        or git("merge-base", "main", "HEAD", cwd=feature)
+    base = diff_base(feature, args.since)
     specs, seen = [], {parent}
     specs.append(f"# Parent #{parent}\n{view_issue(parent)['body']}")
     for number in members(parent):
@@ -507,15 +540,23 @@ def cmd_review(args):
             issue = view_issue(number)
             specs.append(f"# Sub-issue #{number}: {issue['title']}\n{issue['body']}")
     sensitive = any(view_issue(n)["sensitive"] for n in members(parent))
-    if sensitive and model_of(cfg, args.agent).get("data") != "zero-retention":
-        if not args.allow_retained:
-            raise Fail(f"the change holds sensitive data and {args.agent} keeps data: ask the user, "
-                       "then pass --allow-retained", 2)
+    if args.agent:
+        agent = args.agent
+        model_of(cfg, agent)
+    else:
+        writers = [j["agent"] for j in jobs.jobs(parent) if isinstance(j["issue"], int)]
+        found = reviewer_for(cfg, parent, args.since, sensitive, writers)
+        if not found:
+            raise Fail("no reviewer fits: ask the user", 2)
+        agent = found[0][0]
+    if sensitive and model_of(cfg, agent).get("data") != "zero-retention" and not args.allow_retained:
+        raise Fail(f"the change holds sensitive data and {agent} keeps data: ask the user, "
+                   "then pass --allow-retained", 2)
     rules = (HERE.parent / "references" / "review.md").read_text()
     scope = f" -- {shlex.join(args.paths)}" if args.paths else ""
     prompt = f"{rules}\n\nThe change: `git diff {base}...HEAD{scope}`\n\n" + "\n\n".join(specs)
     name = f"review{len([j for j in jobs.jobs(parent) if str(j['issue']).startswith('review')]) + 1}"
-    launch(cfg, parent, name, args.agent, prompt, feature, [], "review", read_only=True)
+    launch(cfg, parent, name, agent, prompt, feature, [], "review", read_only=True)
     print(table(parent))
 
 
@@ -610,7 +651,10 @@ def parser():
     add("route", cmd_route, "rank the workers for a tier, or the reviewers",
         arg("--tier", type=str.upper), arg("--sensitive", action="store_true"), arg("--busy", default=""),
         arg("--no-paid", action="store_true"), arg("--no-trial", action="store_true"),
-        arg("--review", action="store_true"), arg("--writers", default=""), arg("--top", type=int, default=3))
+        arg("--review", action="store_true"), arg("--writers", default=""), arg("--top", type=int, default=3),
+        arg("--lines", "--changed", type=int), arg("--complex", nargs="?", const=True, default=None,
+                                                  type=yes_no), arg("--since", default=""),
+        arg("parent", type=int, nargs="?"))
     add("plan", cmd_plan, "the issues of a parent and what each still needs", arg("issues", type=int, nargs="+"))
     add("start", cmd_start, "make the feature branch and worktree", parent)
     add("dispatch", cmd_dispatch, "start a worker on an issue", parent, issue, arg("--agent"))
@@ -625,7 +669,7 @@ def parser():
     add("update", cmd_update, "merge main into the feature branch and test", parent, tests)
     add("resolve", cmd_resolve, "a worker for merge conflicts", parent, arg("--agent", required=True), tests)
     add("review", cmd_review, "a read-only worker that reviews the change", parent,
-        arg("--agent", required=True), arg("--since"), arg("--paths", nargs="*"),
+        arg("--agent"), arg("--since"), arg("--paths", nargs="*"),
         arg("--allow-retained", action="store_true"))
     add("reviewed", cmd_reviewed, "record what has been reviewed", parent)
     add("report", cmd_report, "tokens and time per issue", parent)

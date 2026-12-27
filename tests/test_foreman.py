@@ -64,9 +64,11 @@ say({"type": "result", "result": "Blocking: none"})
 '''
 
 
-def body(act, number, blocked="None", agent="claude-sonnet-medium", sensitive="no (code only)"):
+def body(act, number, blocked="None", agent="claude-sonnet-medium", sensitive="no (code only)",
+         complexity="no (routine file change)"):
     return (f"## Goal\n{act}\n\n## Files\n- file{number}.txt (new)\n\n## Test\n`test -f file{number}.txt`\n\n"
-            f"## Blocked by\n{blocked}\n\n## Worker\n- tier: M\n- sensitive: {sensitive}\n- agent: {agent}\n")
+            f"## Blocked by\n{blocked}\n\n## Worker\n- tier: M\n- sensitive: {sensitive}\n"
+            f"- complex: {complexity}\n- agent: {agent}\n")
 
 
 class ForemanTest(unittest.TestCase):
@@ -224,7 +226,75 @@ class OutcomeTest(ForemanTest):
 
     def test_lists_what_a_hand_written_issue_lacks(self):
         self.plan_issues("Please make a file.")
-        self.assertIn("MISSING=tier,sensitive,agent,files,test", self.foreman("plan", 1))
+        self.assertIn("MISSING=tier,sensitive,complex,agent,files,test", self.foreman("plan", 1))
+
+
+class ReviewerTest(ForemanTest):
+    def add_lines(self, count):
+        feature = self.repo / ".worktrees/feat-1"
+        path = feature / "change.txt"
+        path.write_text((path.read_text() if path.exists() else "")
+                        + "".join(f"line {i}\n" for i in range(count)))
+        self.git("add", "change.txt", cwd=feature)
+        self.git("commit", "-qm", f"add {count} lines", cwd=feature)
+        return self.git("rev-parse", "HEAD", cwd=feature).strip()
+
+    def job(self, name):
+        path = next((self.root / ".cache/foreman/runs").glob(f"*/1/{name}-*.job.json"))
+        return json.loads(path.read_text())
+
+    def test_route_applies_the_table_to_lines_and_complexity(self):
+        cases = [(0, True, "claude-opus-high"), (150, True, "claude-opus-high"),
+                 (151, True, "claude-opus-medium"), (400, True, "claude-opus-medium"),
+                 (401, True, "claude-sonnet-high"), (10, False, "claude-sonnet-medium"),
+                 (1000, False, "claude-sonnet-medium")]
+        for lines, is_complex, expected in cases:
+            args = ["route", "--review", "--lines", lines]
+            if is_complex:
+                args.append("--complex")
+            with self.subTest(lines=lines, complex=is_complex):
+                self.assertIn(expected, self.foreman(*args).splitlines()[0])
+        self.assertIn("no worker fits: ask the user", self.foreman("route", "--review", "--sensitive", code=3))
+
+    def test_reviewer_uses_shortstat_since_and_issue_complexity(self):
+        self.plan_issues(body("good", 2, complexity="yes (careful logic)"))
+        self.run_worker()
+        self.foreman("merge", 1, 2)
+
+        sha1 = self.add_lines(100)
+        self.assertIn("claude-opus-high", self.foreman("route", "--review", 1).splitlines()[0])
+        self.foreman("review", 1)
+        self.assertIn("review1 done (claude-opus-high)", self.foreman("wait", 1, "--timeout", 40))
+
+        sha2 = self.add_lines(100)
+        self.assertIn("claude-opus-medium", self.foreman("route", "--review", 1).splitlines()[0])
+        self.assertIn("claude-opus-high", self.foreman("route", "--review", 1, "--since", sha1).splitlines()[0])
+        self.foreman("review", 1)
+        self.assertIn("review2 done (claude-opus-medium)", self.foreman("wait", 1, "--timeout", 40))
+        command = self.job("review2")["command"]
+        self.assertIn("claude-opus-5-6", command)
+        self.assertEqual(command[command.index("--effort") + 1], "medium")
+
+        self.add_lines(250)
+        self.assertIn("claude-sonnet-high", self.foreman("route", "--review", 1).splitlines()[0])
+        self.assertIn("claude-opus-medium", self.foreman("route", "--review", 1, "--since", sha2).splitlines()[0])
+        self.foreman("review", 1, "--agent", "claude-opus-high")
+        self.assertIn("review3 done (claude-opus-high)", self.foreman("wait", 1, "--timeout", 40))
+
+        data = json.loads(self.issues.read_text())
+        data["issues"]["2"]["body"] = data["issues"]["2"]["body"].replace(
+            "complex: yes (careful logic)", "complex: no (routine file change)")
+        self.issues.write_text(json.dumps(data))
+        self.assertIn("claude-sonnet-medium", self.foreman("route", "--review", 1).splitlines()[0])
+
+    def test_sensitive_changes_still_ask_for_a_zero_retention_reviewer(self):
+        self.plan_issues(body("good", 2, sensitive="yes (reads a token)",
+                              complexity="yes (careful logic)"))
+        self.foreman("start", 1)
+        self.add_lines(10)
+        self.assertIn("no worker fits: ask the user", self.foreman("route", "--review", 1, code=3))
+        self.assertIn("no reviewer fits: ask the user", self.foreman("review", 1, code=2))
+        self.assertIn("keeps data: ask the user", self.foreman("review", 1, "--agent", "claude-opus-high", code=2))
 
 
 class UnitTest(unittest.TestCase):

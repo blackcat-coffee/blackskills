@@ -47,6 +47,7 @@ Create each as a sub-issue of the parent ([how](mattpocock/sub-issues.md)), in b
 ## Worker
 - tier: M
 - sensitive: no (build scripts only)
+- complex: no (a lookup table on two inputs)
 - agent: builder-deepseek
 ```
 
