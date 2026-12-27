@@ -2,7 +2,7 @@
 name: wrap
 description: Saves a handoff of the current session so that a fresh one can carry on. Use when the user asks to wrap up or hand off, or says yes to a suggestion to wrap.
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Wrap
@@ -37,9 +37,9 @@ Done when: a reader without this conversation could take the next step.
 
 ### 4. Check
 
-Read the file back against the state from Look.
+Read the file back against the state from Look. Once it checks out, run `python3 <this skill's folder>/scripts/handoff.py --prune <path>` to delete earlier handoffs in this worktree.
 
-Done when: the file is not empty and nothing in it is stale or secret.
+Done when: the file is not empty and nothing in it is stale or secret, and earlier handoffs are pruned.
 
 ### 5. Report
 
@@ -49,4 +49,4 @@ Done when: the user has the path and the two commands.
 
 ## Rules
 
-- Each wrap is a new file; earlier handoffs stay as history.
+- Each wrap is a new file, and deletes earlier handoffs in its worktree. Other files in `.handoff/` and other worktrees are left alone.

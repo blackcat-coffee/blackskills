@@ -8,7 +8,8 @@ The user moves work to a fresh session without copying a path or summary. The oc
 
 ## Decisions
 
-- The handoff goes to `.handoff/<date>-<time>.md` in the worktree the work was done in, so `resume` finds it by itself. Older ones stay.
+- The handoff goes to `.handoff/<date>-<time>.md` in the worktree the work was done in, so `resume` finds it by itself.
+- Once the new file is checked, wrap deletes only its own older handoffs in that worktree. Other files in `.handoff/` and other worktrees are left alone. `resume` deletes nothing, so a resumed session that dies before the next wrap can still be resumed.
 - `.handoff/` is excluded through git's local exclude file: nothing is committed and `.gitignore` is not touched.
 - The agent may start it, but only suggests it and waits for a yes.
 - Writing rules are borrowed from Matt Pocock's `handoff` (ADR 0001), without the temporary directory.
