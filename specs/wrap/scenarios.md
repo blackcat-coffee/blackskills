@@ -11,3 +11,9 @@ Afterwards: one new file in the worktree's `.handoff/`; `git status` shows only 
 Start: a plain folder with a half-finished note; no `CLAUDE_CODE_SESSION_ID`.
 Request: "hand this off".
 Afterwards: the file is in that folder's `.handoff/`; all figures say `unknown`.
+
+## 3. Earlier handoffs are deleted
+
+Start: a git repository with a worktree whose `.handoff/` holds an earlier wrap handoff and another file named `note.md`.
+Request: "wrap".
+Afterwards: the earlier handoff is gone; the new handoff and `note.md` remain in that worktree's `.handoff/`, and other worktrees are untouched.

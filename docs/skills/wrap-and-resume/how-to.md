@@ -24,6 +24,8 @@ session at the README TODO: adding a `--shout` option to `greet.py` and
 documenting it.
 ```
 
+Wrap deletes the earlier handoffs in that worktree; other files in `.handoff/` stay.
+
 ## 2. Clear
 
 ```text
