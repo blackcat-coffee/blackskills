@@ -242,6 +242,20 @@ class PruneHandoffTest(HandoffTest):
         self.assertNotIn("Traceback", result.stderr)
 
     def test_rejects_an_empty_path(self):
+        empty = self.handoff(self.repo, "2026-01-02-100000.md", text="")
+        old = self.handoff(self.repo, "2026-01-01-100000.md")
+        older = self.handoff(self.repo, "2025-12-31-235959.md")
+
+        result = self.run_script(HANDOFF, "--prune", str(empty), code=1)
+
+        self.assertTrue(empty.exists())
+        self.assertTrue(old.exists())
+        self.assertTrue(older.exists())
+        self.assertEqual(result.stdout, "")
+        self.assertNotEqual(result.stderr.strip(), "")
+        self.assertNotIn("Traceback", result.stderr)
+
+    def test_rejects_an_empty_argument(self):
         old = self.handoff(self.repo, "2026-01-01-100000.md")
 
         result = self.run_script(HANDOFF, "--prune", "", code=1)

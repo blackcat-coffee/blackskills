@@ -51,6 +51,8 @@ def prune(path_text):
         sys.exit("not a handoff: " + path_text)
     if not path.is_file():
         sys.exit("missing handoff: " + path_text)
+    if path.stat().st_size == 0:
+        sys.exit("empty handoff: " + path_text)
     for other in sorted(path.parent.iterdir()):
         if other.is_file() and HANDOFF_NAME.fullmatch(other.name) and other.name < path.name:
             other.unlink()
