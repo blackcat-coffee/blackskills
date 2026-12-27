@@ -1,3 +1,9 @@
+<!-- nav -->
+← [How to find an idea](how-to.md)
+
+[Docs](../README.md) › [Hatch](README.md) › **Reference**
+<!-- /nav -->
+
 # Reference
 
 ## Settings
@@ -11,3 +17,11 @@
 ## What it needs
 
 A logged-in `gh`. Without it, you get the drafts as text and nothing is saved.
+
+<!-- nav -->
+---
+
+← [How to find an idea](how-to.md)
+
+[Docs](../README.md) › [Hatch](README.md) › **Reference**
+<!-- /nav -->

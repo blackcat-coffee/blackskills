@@ -1,3 +1,9 @@
+<!-- nav -->
+← [Reference](../work-breakdown-and-foreman/reference.md) · [How to find an idea →](how-to.md)
+
+[Docs](../README.md) › **Hatch**
+<!-- /nav -->
+
 # Hatch
 
 `hatch` helps you find something worth building when you have no idea yet, and saves it as a GitHub issue for later.
@@ -31,3 +37,11 @@ It is not for choosing the next feature of a project you already have.
 
 - Saying yes to be polite. A "meh" tells it to change direction.
 - Expecting a project. It ends at the issue and creates no folder or code.
+
+<!-- nav -->
+---
+
+← [Reference](../work-breakdown-and-foreman/reference.md) · [How to find an idea →](how-to.md)
+
+[Docs](../README.md) › **Hatch**
+<!-- /nav -->

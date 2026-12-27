@@ -31,7 +31,7 @@ Ask in one short message, skipping what the user already said:
 - Should this one earn money? Recommend no: useful to you or people you know is enough.
 - With no config only: where to keep ideas. Recommend a private `<their account or org>/ideas`.
 
-Offer any open idea that fits, to pick up instead of starting fresh.
+If the repo they name already exists, read its ideas as in Look. Offer any open idea that fits, to pick up instead of starting fresh.
 
 Done when: you have something to start from. "Nothing comes to mind" is enough: start wide.
 

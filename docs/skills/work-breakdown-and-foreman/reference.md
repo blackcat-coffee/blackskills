@@ -1,5 +1,5 @@
 <!-- nav -->
-← [How to use them](how-to.md)
+← [How to use them](how-to.md) · [Hatch →](../hatch/README.md)
 
 [Docs](../README.md) › [Work breakdown and foreman](README.md) › **Reference**
 <!-- /nav -->
@@ -70,7 +70,7 @@ Token counts include what a worker re-reads on every turn, so they are far highe
 <!-- nav -->
 ---
 
-← [How to use them](how-to.md)
+← [How to use them](how-to.md) · [Hatch →](../hatch/README.md)
 
 [Docs](../README.md) › [Work breakdown and foreman](README.md) › **Reference**
 <!-- /nav -->
