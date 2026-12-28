@@ -190,15 +190,47 @@ PIECE = 6000
 # Seconds for all the counting: an agent's shell may kill a command after 120,
 # and size must never fail a check.
 SECONDS = 90
+# OpenCode's own default may be a slow local model, so name a hosted one.
+DEFAULT_MODEL = "opencode/deepseek-v4.1-flash-free"
+
+
+class CountError(Exception):
+    """Why a token count failed, in one short line."""
+
+
+def short(text, limit=200):
+    """One line, at most about `limit` characters."""
+    line = " ".join(str(text).split())
+    return line if len(line) <= limit else line[:limit - 3].rstrip() + "..."
+
+
+def exit_reason(result):
+    """A plain reason where the agent's output gives none."""
+    return f"exited with code {result.returncode}" if result.returncode else "unreadable reply"
+
+
+def why(error):
+    """The short reason an exception gives."""
+    if isinstance(error, CountError):
+        return str(error)
+    if isinstance(error, subprocess.TimeoutExpired):
+        return "time limit ran out; raise --seconds"
+    return short(error) or type(error).__name__
 
 
 def answer(command, prompt, folder, seconds):
     env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
-    result = subprocess.run(
-        command, input=prompt, cwd=folder, env=env, capture_output=True,
-        text=True, encoding="utf-8", timeout=seconds, check=True,
-    )
-    return result.stdout
+    try:
+        return subprocess.run(
+            command, input=prompt, cwd=folder, env=env, capture_output=True,
+            text=True, encoding="utf-8", timeout=seconds,
+        )
+    except subprocess.TimeoutExpired:
+        raise CountError("time limit ran out; raise --seconds")
+    except FileNotFoundError:
+        raise CountError("not installed")
+    except OSError as error:
+        raise CountError(short(error))
 
 
 def ask_claude(prompt, folder, seconds):
@@ -208,25 +240,52 @@ def ask_claude(prompt, folder, seconds):
         "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence",
         "--output-format", "json",
     ]
-    reply = json.loads(answer(command, prompt, folder, seconds))
-    reply = reply[-1] if isinstance(reply, list) else reply
+    result = answer(command, prompt, folder, seconds)
+    try:
+        reply = json.loads(result.stdout)
+    except ValueError:
+        raise CountError(exit_reason(result))
+    reply = reply[-1] if isinstance(reply, list) and reply else reply
+    if not isinstance(reply, dict):
+        raise CountError(exit_reason(result) if result.returncode else "unreadable reply")
     if reply.get("is_error"):
-        raise ValueError(reply.get("result"))
-    usage = reply["usage"]
-    keys = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
-    return sum(usage.get(key, 0) for key in keys)
+        raise CountError(short(reply.get("result") or exit_reason(result)))
+    if result.returncode:
+        raise CountError(exit_reason(result))
+    try:
+        usage = reply["usage"]
+        keys = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+        return sum(usage.get(key, 0) for key in keys)
+    except (AttributeError, KeyError, TypeError):
+        raise CountError("unreadable reply")
 
 
-def ask_opencode(prompt, folder, seconds):
+def ask_opencode(prompt, folder, seconds, model):
     """The input tokens OpenCode reports, with every permission denied."""
     Path(folder, "opencode.json").write_text('{"permission": {"*": "deny"}}')
-    command = ["opencode", "run", "--archived", "--format", "json"]
-    for line in answer(command, prompt, folder, seconds).splitlines():
-        event = json.loads(line)
+    command = ["opencode", "run", "--archived", "--format", "json", "--model", model]
+    result = answer(command, prompt, folder, seconds)
+    for line in result.stdout.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(event, dict):
+            continue
+        if event.get("type") == "error":
+            error = event.get("error") or {}
+            if not isinstance(error, dict):
+                error = {}
+            raise CountError(short(error.get("message") or error.get("type") or exit_reason(result)))
         if event.get("type") == "step_finish":
-            used = event["part"]["tokens"]
-            return used["input"] + used["cache"]["read"] + used["cache"]["write"]
-    raise ValueError("no token count in the reply")
+            try:
+                used = event["part"]["tokens"]
+                return used["input"] + used["cache"]["read"] + used["cache"]["write"]
+            except (KeyError, TypeError):
+                raise CountError("unreadable reply")
+    if result.returncode:
+        raise CountError(exit_reason(result))
+    raise CountError("no token count in the reply")
 
 
 # Name, how to ask, and how many at once: a local model answers one at a time.
@@ -289,35 +348,54 @@ def save_tokens(path, counts):
         pass
 
 
-def token_key(name, piece):
-    return hashlib.sha256(f"{name}\0{piece}".encode()).hexdigest()
+def token_key(name, piece, model=None):
+    identity = f"{name} ({model})" if model else name
+    return hashlib.sha256(f"{identity}\0{piece}".encode()).hexdigest()
 
 
-def count_all(texts, agent, seconds):
-    """Each text's tokens, as the agent's model counts them. None where it did not answer."""
+def count_all(texts, agent, seconds, model=None):
+    """Each text's tokens, as the agent's model counts them, and the first failure."""
     name, ask, at_once = AGENTS[agent]
     path = cache_file()
     saved = load_tokens(path) if path is not None else {}
     wanted = sorted({piece for text in texts for piece in pieces(text)})
-    keys = {piece: token_key(name, piece) for piece in wanted}
+    keys = {piece: token_key(name, piece, model if agent == "opencode" else None) for piece in wanted}
     missing = [piece for piece in wanted if keys[piece] not in saved]
     empty = None
+    reason = None
     if missing:
         deadline = time.monotonic() + seconds
         failed = threading.Event()
+        lock = threading.Lock()
         with tempfile.TemporaryDirectory() as folder:
+
+            def fail(error):
+                nonlocal reason
+                with lock:
+                    if reason is None:
+                        reason = short(why(error))
+                failed.set()
 
             def used(piece):
                 left = deadline - time.monotonic()
-                if failed.is_set() or left <= 0:
+                if failed.is_set():
+                    return None
+                if left <= 0:
+                    fail(CountError("time limit ran out; raise --seconds"))
                     return None
                 # Claude Code reads the file an `@path` names and sends it too, even with tools off.
                 piece = piece.replace("@", "(at)")
                 try:
-                    return ask(PREFIX + piece, folder, left)
-                except Exception:  # whatever an agent does, the check carries on
-                    failed.set()
+                    if agent == "opencode":
+                        count = ask(PREFIX + piece, folder, left, model)
+                    else:
+                        count = ask(PREFIX + piece, folder, left)
+                except Exception as error:  # whatever an agent does, the check carries on
+                    fail(error)
                     return None
+                if count is None:
+                    fail(CountError("unreadable reply"))
+                return count
 
             empty = used("")
             if empty is not None:
@@ -335,8 +413,8 @@ def count_all(texts, agent, seconds):
         return None if None in found else sum(found)
 
     if missing and empty is None and not any(keys[piece] in saved for piece in wanted):
-        return None
-    return {text: total(text) for text in texts}
+        return None, reason
+    return {text: total(text) for text in texts}, reason
 
 
 def parts_of(files):
@@ -436,10 +514,12 @@ def size_line(name, ref, now, before_files, counts):
     return line
 
 
-def size_report(agent, seconds):
+def size_report(agent, seconds, model=None):
     """Every skill's token size, and its growth since `main`. There is no limit."""
     if not agent:
         return "Token size: not counted. Run this in Claude Code or OpenCode, or pass --count."
+    if agent == "opencode" and not model:
+        model = DEFAULT_MODEL
     ref = main_ref()
     skills = []
     for folder in skill_folders():
@@ -448,13 +528,20 @@ def size_report(agent, seconds):
         skills.append((f"{folder.parts[-3]}/{folder.name}", now, before_files))
     texts = [text for _, now, _ in skills for text in now.values()]
     texts += [text for *_, files in skills if files for text in parts_of(files).values()]
-    counts = count_all(texts, agent, seconds)
+    counts, reason = count_all(texts, agent, seconds, model)
     if counts is None:
-        return f"Token size: not counted, {AGENTS[agent][0]} did not answer."
-    heading = f"Token size, counted by {AGENTS[agent][0]}:"
+        reason = reason or "no reason given"
+        return f"Token size: not counted, {AGENTS[agent][0]} did not answer: {reason}"
+    counted_by = AGENTS[agent][0]
+    if agent == "opencode":
+        counted_by += f" ({model})"
+    heading = f"Token size, counted by {counted_by}:"
     if not ref:
         heading += " no main branch to compare with"
-    return "\n".join([heading, *(size_line(name, ref, now, files, counts) for name, now, files in skills)])
+    lines = [heading, *(size_line(name, ref, now, files, counts) for name, now, files in skills)]
+    if reason and any(count is None for count in counts.values()):
+        lines.append(f"  Missing counts: {reason}")
+    return "\n".join(lines)
 
 
 def main():
@@ -464,15 +551,19 @@ def main():
         help="the agent that counts the tokens (default: the one this runs in)",
     )
     parser.add_argument("--seconds", type=int, default=SECONDS, help="the most time to spend counting")
+    parser.add_argument(
+        "--model", help=f"the OpenCode model, as provider/model (default: {DEFAULT_MODEL})",
+    )
     args = parser.parse_args()
     agent = args.count
+    model = args.model if agent == "opencode" else None
     problems = name_problems()
     for folder in skill_folders():
         for check in (front_matter_problems, link_problems, credit_problems, template_problems):
             problems += check(folder)
     for problem in problems:
         print(problem, file=sys.stderr, flush=True)
-    print(size_report(None if agent == "none" else agent, args.seconds))
+    print(size_report(None if agent == "none" else agent, args.seconds, model))
     return 1 if problems else 0
 
 
