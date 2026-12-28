@@ -505,6 +505,16 @@ class UnitTest(unittest.TestCase):
             self.assertIn("git push", " ".join(args) + json.dumps(env))
             self.assertIn("make test", " ".join(args) + json.dumps(env))
 
+    def test_workers_may_delete_and_move_files_on_any_cli(self):
+        import agents
+        for provider in agents.PROVIDERS:
+            args, env = agents.command(provider, "m", None, "p", [])
+            allowed = " ".join(args) + json.dumps(env)
+            self.assertIn("git rm", allowed)
+            self.assertIn("git mv", allowed)
+            args, env = agents.command(provider, "m", None, "p", [], read_only=True)
+            self.assertNotIn("git rm", " ".join(args) + json.dumps(env))
+
     def test_a_limit_is_read_from_errors_not_from_the_work(self):
         import agents
         progress = agents.Progress("copilot")

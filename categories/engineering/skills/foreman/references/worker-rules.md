@@ -5,6 +5,6 @@
 5. Follow the style of the repository: no new dependencies, no comments that restate the code.
 6. If the issue cannot be done (a tool is missing, the test contradicts the goal), commit nothing and say why. Never fake a passing test.
 
-Your shell runs only that and `git add`, `commit`, `status`, `diff`, `log` and `show`, one command per call. Read and edit files with your file tools.
+Your shell runs only that and `git add`, `rm`, `mv`, `commit`, `status`, `diff`, `log` and `show`, one command per call. Delete and move files with `git rm` and `git mv`; do not empty them or leave forwarding files. Read and edit files with your file tools.
 
 Your final answer is two or three lines: what you did and the test result.

@@ -35,7 +35,7 @@ The models themselves are in the skill's `scripts/models.toml`.
 
 ## What a worker may do
 
-Edit its worktree, run its test, commit. It gets no GitHub login, `git push` is refused, and your own instructions and skills are not loaded.
+Edit its worktree, delete and move files with `git rm` and `git mv`, run its test, commit. It gets no GitHub login, `git push` is refused, and your own instructions and skills are not loaded.
 
 | CLI | How it is held to that | Gap |
 | --- | --- | --- |
