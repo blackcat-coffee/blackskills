@@ -1,6 +1,6 @@
 """The three CLIs: how to start a restricted headless worker, and how to read its events.
 
-A worker may read, edit inside its worktree, run its test and commit. Each CLI enforces a
+A worker may read, edit inside its worktree, run its test, delete or move files with git, and commit. Each CLI enforces a
 different part of that; docs/skills says which.
 """
 
@@ -14,7 +14,7 @@ from pathlib import Path
 from common import cache_dir
 
 PROVIDERS = ("opencode", "copilot", "claude")
-GIT_COMMANDS = ("git add", "git commit", "git status", "git diff", "git log", "git show")
+GIT_COMMANDS = ("git add", "git rm", "git mv", "git commit", "git status", "git diff", "git log", "git show")
 READ_COMMANDS = ("git status", "git diff", "git log", "git show")
 LIMIT_TEXT = re.compile(
     r"usage limit|free[- ]limit|quota[ _]exceeded|exceeded your[a-z ]*quota|rate[ _-]?limit(ed)?\b|"
