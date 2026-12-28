@@ -48,10 +48,10 @@ Show one table: title, tier, sensitive, complex, agent and why, files, test, blo
 A matching roadmap item: below the table, also show the change to the roadmap issue, so one approval covers both:
 
 - the new parent, linked on the item
-- each decision settled while planning, under the issue's Decisions
+- each decision settled while planning, with the roadmap's decisions
 - an issue the parent replaces, noted as replaced
 
-The rest of the roadmap stays as it is, ticks, order, `(next)` and `Checked against` included: those are `next-up`'s. No matching item: say in one line that this is not on the roadmap and that `next-up` can add it.
+Its ticks, order, `(next)` and `Checked against` stay as they are: those are `next-up`'s. No roadmap issue: skip all of this silently. A roadmap with no matching item: say in one line that this is not on the roadmap and that `next-up` can add it.
 
 Then create them in the format of [the issue templates](references/issues.md), the parent first. Then `gh issue edit` the roadmap with the approved change, each new parent's number filled in.
 
