@@ -158,6 +158,8 @@ def table(parent):
 
 def launch(cfg, parent, issue, agent, prompt, cwd, tests, tier, read_only=False):
     model = model_of(cfg, agent)
+    if agents.model_gone(model):
+        raise Fail(f"{agent} uses {model['model']}, which is no longer offered", 2)
     if len(jobs.running(parent)) >= cfg["limits"]["max_parallel"]:
         raise Fail("max_parallel workers are running: wait for one", 5)
     paid = [j for j in jobs.running(parent) if j.get("paid")]
