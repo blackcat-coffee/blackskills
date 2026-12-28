@@ -18,3 +18,6 @@ Sub-issues so clear that a cheap agent builds each one without asking. The occas
 - It can add sub-issues to an existing parent.
 - The agent may start it, because it creates nothing without approval.
 - Grilling and the sub-issue rule are copied in (ADR 0001).
+- It keeps the roadmap issue's links true ([#64](https://github.com/blackcat-coffee/blackskills/issues/64): a planned item still showed its old, closed issue). The matching item gets the new parent, settled decisions and a replaced issue are recorded, and the change is approved together with the plan table: a separate stop at the end is easy to miss.
+- It does not tick, reorder, add or remove items or move `(next)` or `Checked against`: order and checking are [next-up](../next-up/spec.md)'s, and a new `Checked against` would claim a check that never ran.
+- A request that matches no item changes nothing and is pointed to `next-up`; with no roadmap nothing is said, because not every breakdown belongs on one.

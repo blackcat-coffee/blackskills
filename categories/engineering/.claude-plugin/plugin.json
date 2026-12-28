@@ -1,6 +1,6 @@
 {
   "name": "black-engineering",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Skills for finding what to build, breaking it into GitHub issues and running cheaper coding agents on them.",
   "author": { "name": "Patriek van Dorp" },
   "license": "MIT"

@@ -23,4 +23,5 @@ Source: [#38](https://github.com/blackcat-coffee/blackskills/issues/38).
 | The old plan stays, linked; its decisions carry over; disagreements are decided one by one | Earlier decisions are the user's. |
 | Owns what and order, never how it is built | A project may have its own pipeline. |
 | Hands off to that pipeline, else `work-breakdown` | Same reason. |
+| Every open issue off the roadmap is weighed: ahead of the next item if it breaks something in use, the next item depends on it, or both change the same files; the others are named as able to wait ([#64](https://github.com/blackcat-coffee/blackskills/issues/64)). | A reported bug is not on the roadmap but may have to come first. |
 | Nothing is changed without approval; without `gh` the plan is text | **Guess.** |

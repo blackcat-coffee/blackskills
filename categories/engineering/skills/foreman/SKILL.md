@@ -3,7 +3,7 @@ name: foreman
 description: Run cheaper coding agents on the sub-issues of one or more parent GitHub issues, merge their work and open a PR per parent.
 disable-model-invocation: true
 metadata:
-  version: "1.1.1"
+  version: "1.2.0"
 ---
 
 # Foreman
@@ -57,7 +57,7 @@ Done when: both hold, or the PR is a draft that says what does not.
 
 ### 5. Report
 
-The PR link first, then what failed or stays open, in a few lines. The user reviews and merges; after they say it is merged, `$F cleanup <parent>`.
+The PR link first, then what failed or stays open, in a few lines. The user reviews and merges; after they say it is merged, `$F cleanup <parent>`. Then, if `gh issue list --label roadmap --state open` shows a roadmap, run the `next-up` skill: once, however many merges they report at once.
 
 Done when: the user has the link.
 

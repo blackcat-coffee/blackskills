@@ -27,6 +27,8 @@ You need the `black-engineering` plugin [installed or linked](../../../README.md
 
 After you finish a step, ask again. It ticks the step off and marks the next one.
 
+It also looks at open issues that aren't on the roadmap. A bug or improvement goes first if it breaks something in use, the next step needs it or both change the same files; the rest are named as able to wait.
+
 <!-- nav -->
 ---
 

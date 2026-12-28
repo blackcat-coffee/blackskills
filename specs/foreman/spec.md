@@ -25,6 +25,7 @@ A finished, reviewed PR with little of the session's context and no babysitting.
 - Token and time report covers workers, not the session itself.
 - Copilot is built from its documentation and untested: its monthly quota was used up.
 - Only the user starts it, because it pushes and opens PRs.
+- After a reported merge it runs `next-up` where there is a roadmap, so the finished item is ticked and the next one proposed ([#64](https://github.com/blackcat-coffee/blackskills/issues/64)). Not when the PR opens: an unmerged item is not done and may be rejected. A normal run, not a tick-only mode; once for merges reported together; never in a queue's sub-agent, which cannot ask.
 
 ## The queue (issue #35, interview of 2026-12-28)
 

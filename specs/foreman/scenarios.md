@@ -41,3 +41,9 @@
 **Start:** two named parents, and a sub-issue of the first fails for good.
 **Request:** `foreman <a> <b>`.
 **Afterwards:** the first gets no PR and is listed as waiting for the user with the reason; the second still runs and gets its PR. Had every suitable worker been at its limit, the queue would have stopped and said when the limit resets.
+
+## 8. A merged PR
+
+**Start:** a project with a `roadmap` issue whose item links a parent; that parent's PR is merged.
+**Request:** "The PR is merged."
+**Afterwards:** the worktrees and branches are cleaned up; `next-up` ran in this session and proposed ticking the item, changing the roadmap only after approval. Two merges reported at once give one run. With no roadmap issue, `next-up` is not run.

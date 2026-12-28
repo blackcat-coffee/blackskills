@@ -35,4 +35,4 @@ One parent at a time. Start a sub-agent and wait for its report before the next:
 - **Waiting for you**: each stopped parent with its question.
 - After a `LIMIT`: when it resets. Running `foreman` again carries on.
 
-After a merge the user reports: `$F cleanup <parent>`, then `$F update <next>` and `git push` in `.worktrees/feat-<next>` where the order says to.
+After a merge the user reports: `$F cleanup <parent>`, then `$F update <next>` and `git push` in `.worktrees/feat-<next>` where the order says to. Then step 5's `next-up`, in this session and never in a sub-agent: it needs the user's approval.
