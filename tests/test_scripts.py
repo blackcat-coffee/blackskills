@@ -426,6 +426,52 @@ class SizeTest(LibraryTest):
         self.assertIn("counted by OpenCode", out)
         self.assertIn("ai/alpha: description 3, main file 100, extra files 20\n", out)
 
+    def test_opencode_counts_with_the_hosted_model_by_default(self):
+        self.add_sized()
+
+        out = self.report(OPENCODE="1")
+
+        model = "opencode/deepseek-v4.1-flash-free"
+        self.assertIn(f"Token size, counted by OpenCode ({model}):", out)
+        self.assertTrue(self.calls())
+        for call in self.calls():
+            args = call["args"]
+            self.assertEqual(args[args.index("--model") + 1], model)
+
+    def test_model_overrides_the_default_for_opencode(self):
+        self.add_sized()
+
+        out = self.report("--count", "opencode", "--model", "anthropic/claude")
+
+        self.assertIn("counted by OpenCode (anthropic/claude):", out)
+        self.assertTrue(self.calls())
+        for call in self.calls():
+            args = call["args"]
+            self.assertEqual(args[args.index("--model") + 1], "anthropic/claude")
+
+    def test_the_model_is_not_passed_to_claude_code(self):
+        self.add_sized()
+
+        out = self.report(CLAUDECODE="1", *["--model", "anthropic/claude"])
+
+        self.assertIn("counted by Claude Code:", out)
+        for call in self.calls():
+            self.assertNotIn("--model", call["args"])
+
+    def test_counts_are_kept_per_opencode_model(self):
+        self.add_sized()
+        self.commit_on_main()
+        self.report("--count", "opencode")
+        self.log.unlink()
+
+        out = self.report("--count", "opencode", "--model", "anthropic/claude")
+
+        self.assertIn("ai/alpha: description 3, main file 100, extra files 20\n", out)
+        self.assertTrue(self.calls())
+        for call in self.calls():
+            args = call["args"]
+            self.assertEqual(args[args.index("--model") + 1], "anthropic/claude")
+
     def test_the_agent_can_be_named(self):
         self.add_sized()
 
