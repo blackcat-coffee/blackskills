@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -66,6 +67,38 @@ say({"type": "assistant", "message": {"id": "m1", "usage": {"input_tokens": 900,
 say({"type": "result", "result": "Blocking: none"})
 '''
 
+FAKE_OPENCODE = '''#!/usr/bin/env python3
+import json, os, re, subprocess, sys, time
+if sys.argv[1:2] == ["models"]:
+    mode = os.environ.get("FAKE_OPENCODE_MODE", "ok")
+    if mode == "fail":
+        sys.exit(1)
+    if mode == "empty":
+        sys.exit(0)
+    if mode == "slow":
+        time.sleep(10)
+    print(os.environ.get("FAKE_OPENCODE", ""))
+    sys.exit(0)
+prompt = sys.argv[-1]
+number = re.search(r"# Issue #(\\d+)", prompt)
+act = re.search(r"## Goal\\n(\\w+)", prompt)
+act = act[1] if act else "review"
+def say(event):
+    print(json.dumps(event), flush=True)
+if act == "good":
+    name = f"file{number[1]}.txt"
+    open(name, "w").write("done")
+    subprocess.run(["git", "add", name], check=True)
+    subprocess.run(["git", "commit", "-qm", "work"], check=True)
+say({"type": "step_finish", "part": {"id": "m1", "tokens": {"input": 900, "output": 100}}})
+say({"type": "text", "part": {"text": "Blocking: none"}})
+'''
+
+
+def opencode_catalog():
+    catalog = tomllib.loads((SCRIPTS / "models.toml").read_text())
+    return "\n".join(model["model"] for model in catalog["models"].values() if model["provider"] == "opencode")
+
 
 def body(act, number, blocked="None", agent="claude-sonnet-medium", sensitive="no (code only)",
          complexity="no (routine file change)"):
@@ -83,7 +116,7 @@ class ForemanTest(unittest.TestCase):
         self.repo.mkdir()
         bin_dir = self.root / "bin"
         bin_dir.mkdir()
-        for name, source in (("gh", FAKE_GH), ("claude", FAKE_CLAUDE)):
+        for name, source in (("gh", FAKE_GH), ("claude", FAKE_CLAUDE), ("opencode", FAKE_OPENCODE)):
             (bin_dir / name).write_text(source)
             (bin_dir / name).chmod(0o755)
         self.issues = self.root / "issues.json"
@@ -91,17 +124,17 @@ class ForemanTest(unittest.TestCase):
                     if not k.startswith(("GIT_", "FOREMAN_", "XDG_", "HERDR"))}
         self.env.update(
             HOME=str(self.root), PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}", FAKE_ISSUES=str(self.issues),
-            GH_BIN=str(bin_dir / "gh"), FOREMAN_POLL="0.1", GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@e",
-            GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@e")
+            GH_BIN=str(bin_dir / "gh"), FOREMAN_POLL="0.1", FAKE_OPENCODE=opencode_catalog(),
+            GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@e", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@e")
         self.git("init", "-qb", "main")
         self.git("commit", "-qm", "start", "--allow-empty")
         self.configure()
 
-    def configure(self, extra=""):
+    def configure(self, extra="", providers=("claude",)):
         path = self.root / ".config/foreman/workers.toml"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("[limits]\nmax_paid = 3\nsilence_min = 0.02\ntest_timeout_min = 0.2\n"
-                        f"[providers.claude]\n{extra}")
+                        + "".join(f"[providers.{provider}]\n" for provider in providers) + extra)
 
     def plan_issues(self, *subs, parent_blocked="None"):
         issues = {"1": {"title": "Make files", "state": "OPEN", "body":
@@ -230,6 +263,60 @@ class OutcomeTest(ForemanTest):
     def test_lists_what_a_hand_written_issue_lacks(self):
         self.plan_issues("Please make a file.")
         self.assertIn("MISSING=tier,sensitive,complex,agent,files,test", self.foreman("plan", 1))
+
+
+class GoneModelTest(ForemanTest):
+    def offers(self, *models):
+        self.env["FAKE_OPENCODE"] = "\n".join(models)
+
+    def test_route_skips_a_gone_model_and_says_why(self):
+        self.configure(providers=("opencode",))
+        self.offers("opencode/hy4-flash-free")
+
+        output = self.foreman("route", "--tier", "M")
+
+        self.assertIn("skipped builder-deepseek: opencode/deepseek-v4.1-flash-free is no longer offered", output)
+        self.assertNotIn("builder-deepseek\t", output)
+        self.assertIn("builder-hy4", output)
+
+    def test_an_unreadable_list_changes_nothing(self):
+        self.configure(providers=("opencode",))
+        for mode in ("fail", "empty"):
+            with self.subTest(mode=mode):
+                self.env["FAKE_OPENCODE_MODE"] = mode
+                output = self.foreman("route", "--tier", "M")
+                self.assertNotIn("no longer offered", output)
+                self.assertTrue(output.splitlines()[0].startswith("builder-deepseek\t"))
+
+    def test_dispatch_switches_from_a_gone_model_to_an_unpaid_worker(self):
+        self.configure(providers=("opencode",))
+        self.plan_issues(body("good", 2, agent="builder-deepseek"))
+        self.offers("opencode/hy4-flash-free")
+        self.foreman("start", 1)
+
+        output = self.foreman("dispatch", 1, 2)
+
+        self.assertIn("builder-deepseek uses opencode/deepseek-v4.1-flash-free, which is no longer offered", output)
+        self.assertIn("using builder-hy4", output)
+        self.assertIn("#2 done (builder-hy4)", self.foreman("wait", 1, "--timeout", 40))
+        self.foreman("merge", 1, 2)
+        history = (self.root / ".cache/foreman/worker-history.jsonl").read_text()
+        self.assertIn('"agent": "builder-hy4"', history)
+        self.assertNotIn("builder-deepseek", history)
+
+    def test_dispatch_stops_when_only_paid_workers_fit(self):
+        self.configure(providers=("opencode", "claude"))
+        self.plan_issues(body("good", 2))
+        self.offers("opencode/something-else")
+        self.foreman("start", 1)
+
+        output = self.foreman("dispatch", 1, 2, "--agent", "builder-deepseek", code=2)
+
+        self.assertIn("builder-deepseek uses opencode/deepseek-v4.1-flash-free, which is no longer offered", output)
+        self.assertIn("claude-haiku-high", output)
+        self.assertIn("claude-sonnet-medium", output)
+        self.assertIn("--agent", output)
+        self.assertFalse((self.repo / ".worktrees/issue-2").exists())
 
 
 class ReviewerTest(ForemanTest):
@@ -365,7 +452,7 @@ class UnitTest(unittest.TestCase):
             for key, value in (("name", "Someone"), ("email", "s@e")):
                 subprocess.run(["git", "-C", tmp, "config", f"user.{key}", value], check=True)
             with unittest.mock.patch.dict(os.environ, {"FOREMAN_CACHE": tmp}):
-                for key in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL"):
+                for key in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"):
                     os.environ.pop(key, None)
                 env = agents.worker_env("opencode", tmp)
         self.assertEqual((env["GIT_AUTHOR_NAME"], env["GIT_COMMITTER_EMAIL"]), ("Someone", "s@e"))
