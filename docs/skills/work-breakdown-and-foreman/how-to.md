@@ -18,6 +18,18 @@ You need a GitHub repository, a logged-in `gh`, Python 3.11 or newer, and at lea
 
 It stops and asks you when an issue cannot be done, a parent is blocked or a sensitive change needs a reviewer that keeps data.
 
+## Build several features in one go
+
+1. Break each one down first, so that each has its own parent issue.
+2. In a fresh session, run `/black-engineering:foreman`, or name the parents: `/black-engineering:foreman 12 15`.
+3. Check the list and order, answer the questions once, and leave it running.
+4. Read the report: the order to merge the pull requests in, what was skipped and what waits for you.
+5. After each merge, tell `foreman`. It cleans up, and updates the next pull request where needed.
+
+A feature that depends on an unmerged one is skipped. Run `foreman` again after that merge.
+
+## After an interruption
+
 To carry on after an interruption, run `foreman <parent number>` again.
 
 <!-- nav -->

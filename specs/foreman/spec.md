@@ -1,6 +1,6 @@
 # Spec: foreman
 
-Runs cheaper coding agents on the sub-issues of a parent and opens one PR. Source: issue #34 and the Builder's interview of 2026-12-27. [work-breakdown](../work-breakdown/spec.md) makes its issues. It replaces `foreman` in the old repository, which stays until this one has run a real feature.
+Runs cheaper coding agents on the sub-issues of one or more parents and opens a PR per parent. Source: issue #34 and the Builder's interview of 2026-12-27. [work-breakdown](../work-breakdown/spec.md) makes its issues. It replaces `foreman` in the old repository, which stays until this one has run a real feature.
 
 ## Goal
 
@@ -24,3 +24,16 @@ A finished, reviewed PR with little of the session's context and no babysitting.
 - Token and time report covers workers, not the session itself.
 - Copilot is built from its documentation and untested: its monthly quota was used up.
 - Only the user starts it, because it pushes and opens PRs.
+
+## The queue (issue #35, interview of 2026-12-28)
+
+The queue has not been run for real: the occasion and these choices are guesses until it has.
+
+- Occasion: two or three approved features, start `foreman` once, walk away, find a PR for each.
+- No issue named: every open `work-breakdown` parent without an open PR. Named issues with no sub-issues are loose issues, as before; a mix is asked about.
+- The list, the order and every foreseeable question come once, before the first parent starts, so the user can leave.
+- One parent at a time, so they do not compete for model limits. No waiting for merges. A parent blocked by an unmerged one is skipped.
+- A stuck parent is set aside and listed at the end; one problem must not hold up the rest.
+- All suitable workers or reviewers at their limit: stop, say when it resets. Waiting hours in a session is fragile.
+- A fresh sub-agent per parent, so quality does not drop as the session fills and the queue runs unattended. Chosen over stopping at 40% context (queue stays unfinished) and a separate headless session per parent (more to build, needs its own right to push). Without sub-agents, stop between parents. Tested with stand-ins: a sub-agent reached a PR; the shell moves a command to the background after about 3 minutes, so it calls `wait --timeout 170` and keeps its turn.
+- The report numbers the merge order with reasons: PRs a skipped parent waits for first, then the smaller of PRs that change the same files; others any time; drafts last. A command works it out (`merge-order`), from each PR's files.

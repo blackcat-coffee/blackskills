@@ -1,9 +1,9 @@
 ---
 name: foreman
-description: Run cheaper coding agents on the sub-issues of a parent GitHub issue, merge their work and open one PR.
+description: Run cheaper coding agents on the sub-issues of one or more parent GitHub issues, merge their work and open a PR per parent.
 disable-model-invocation: true
 metadata:
-  version: "1.0.1"
+  version: "1.1.0"
 ---
 
 # Foreman
@@ -17,6 +17,8 @@ One PR that holds the whole work of a parent issue, built by cheaper coding agen
 ## Steps
 
 ### 1. Look
+
+No issue named, or more than one: follow [the queue](references/queue.md), which runs these steps once per parent.
 
 `$F config`, then `$F plan <parent>` (or `plan <issue>...` for loose issues). If the plan shows a feature branch or merged issues, this is a resume: continue where it stands. `done` issues are merged, failed ones go to `fail`.
 

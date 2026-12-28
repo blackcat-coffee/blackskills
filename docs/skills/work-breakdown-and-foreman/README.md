@@ -6,7 +6,7 @@
 
 # Work breakdown and foreman
 
-`work-breakdown` turns a request into GitHub issues; `foreman` has cheaper coding agents build them and opens one pull request.
+`work-breakdown` turns a request into GitHub issues; `foreman` has cheaper coding agents build them and opens one pull request per feature. It can work through several features in a row.
 
 To try it, follow the [how-to](how-to.md). Settings, commands and limits are in the [reference](reference.md).
 
