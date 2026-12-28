@@ -2,7 +2,7 @@
 name: work-breakdown
 description: Turns a request into a parent GitHub issue with small sub-issues that coding agents can build. Use when the user asks to break down, plan or slice work into issues, or to add sub-issues to a planned parent.
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Work breakdown
@@ -18,6 +18,7 @@ A parent issue and sub-issues so clear that a cheap coding agent can build each 
 - The request, and the issue it came from if there is one.
 - The repository's instructions, the files near the change, and how its tests run.
 - Open parents: `gh issue list --label work-breakdown --state open`. They are not merged yet, so read any that may touch the same ground.
+- The roadmap, which `next-up` keeps: `gh issue list --label roadmap --state open --json number,title,body`, and the item this request matches.
 - `python3 <the foreman skill's folder>/scripts/foreman.py config`. `foreman` is installed beside this skill.
 
 Done when: you know the files, the test command and the open parents that overlap.
@@ -44,9 +45,17 @@ Cut the work into sub-issues of about 20 minutes each. Give each:
 
 Show one table: title, tier, sensitive, complex, agent and why, files, test, blocked by. Below it, name each open parent this work overlaps with or builds on: it becomes "blocked by". Above about 15 sub-issues, propose several parents; the user may decline. Create nothing until the user approves.
 
-Then create them in the format of [the issue templates](references/issues.md), the parent first.
+A matching roadmap item: below the table, also show the change to the roadmap issue, so one approval covers both:
 
-Done when: every row of the approved table is an issue under the parent.
+- the new parent, linked on the item
+- each decision settled while planning, with the roadmap's decisions
+- an issue the parent replaces, noted as replaced
+
+Its ticks, order, `(next)` and `Checked against` stay as they are: those are `next-up`'s. No roadmap issue: skip all of this silently. A roadmap with no matching item: say in one line that this is not on the roadmap and that `next-up` can add it.
+
+Then create them in the format of [the issue templates](references/issues.md), the parent first. Then `gh issue edit` the roadmap with the approved change, each new parent's number filled in.
+
+Done when: every row of the approved table is an issue under the parent, and the roadmap reads as approved.
 
 ### 4. Check
 

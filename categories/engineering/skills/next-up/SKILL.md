@@ -2,7 +2,7 @@
 name: next-up
 description: "Says what to work on next in an open project, in what order and why, and keeps that plan in one GitHub issue. Use when the user asks what to build, fix or do next in a project, or wants its roadmap or existing plan ordered or checked."
 metadata:
-  version: "1.0.1"
+  version: "1.1.0"
 ---
 
 # Next up
@@ -21,7 +21,7 @@ The next thing to do in this project and what follows it, with reasons someone n
 - The code, tests, recent history, open and closed issues and pull requests.
 - The kind of project (app, library, tool, course, documents), which decides what "usable" and "try it" mean.
 
-With a saved plan, check again only what changed since its `Checked against` line: `git log <commit>..HEAD`, and the issues and pull requests updated since that date.
+With a saved plan, check again only what changed since its `Checked against` line: `git log <commit>..HEAD`, and the issues and pull requests updated since that date. That limit is for the plan: read every open issue that is not on it, however old (sub-issues of a listed item are on it).
 
 Done when: you can say what exists, what is planned and what the goal is, or which of these is not written down.
 
@@ -44,6 +44,8 @@ Done when: the goal is known and every disagreement is decided. With no plan and
 Order the work by, in turn: what other things depend on; what gives something usable soonest; what serves the goal. An item may be a feature, bug fix, cleanup, decision, research or prototype.
 
 For what you claim about the field, such as what users expect or how comparable products do it, search and link the source.
+
+An open bug or improvement that is not on the plan goes ahead of the next item when it breaks something in use, the next item depends on it, or both change the same files: make it an item, with that as its Why now, and move `(next)` to it. Name the others in one line as able to wait.
 
 Show **one next thing** and the three to five after it. Show the full roadmap when asked, or when the order of everything is the open question. For each item, in plain words, with terms explained when first used:
 

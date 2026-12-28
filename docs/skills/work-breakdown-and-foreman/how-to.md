@@ -11,10 +11,10 @@ You need a GitHub repository, a logged-in `gh`, Python 3.11 or newer, and at lea
 1. Install the `black-engineering` plugin, or link it, as [the library's front page](../../../README.md#install-as-a-claude-code-plugin) says.
 2. Ask your agent to break the work down: `/black-engineering:work-breakdown add a --json flag to the list command`.
 3. Answer its questions. The first time, it asks which of your agent CLIs it may use.
-4. Read the plan table and approve it, or say what to change. It then creates the parent issue and sub-issues.
+4. Read the plan table and approve it, or say what to change. It then creates the parent issue and sub-issues. If your request is on the project's [roadmap](../next-up/README.md), the same approval covers linking the new parent there.
 5. Start a fresh session and run `/black-engineering:foreman <parent number>`.
 6. Watch if you like: run the `status --watch` command it gives you, or accept the Herdr pane.
-7. Review and merge the PR yourself. Then tell `foreman` it is merged, and it cleans up.
+7. Review and merge the PR yourself. Then tell `foreman` it is merged. It cleans up and, if you have a roadmap, runs `next-up` to tick the item off and propose the next one.
 
 It stops and asks you when an issue cannot be done, a parent is blocked or a sensitive change needs a reviewer that keeps data.
 
@@ -24,7 +24,7 @@ It stops and asks you when an issue cannot be done, a parent is blocked or a sen
 2. In a fresh session, run `/black-engineering:foreman`, or name the parents: `/black-engineering:foreman 12 15`.
 3. Check the list and order, answer the questions once, and leave it running.
 4. Read the report: the order to merge the pull requests in, what was skipped and what waits for you.
-5. After each merge, tell `foreman`. It cleans up, and updates the next pull request where needed.
+5. After each merge, tell `foreman`. It cleans up, updates the next pull request where needed and runs `next-up` if you have a roadmap.
 
 A feature that depends on an unmerged one is skipped. Run `foreman` again after that merge.
 

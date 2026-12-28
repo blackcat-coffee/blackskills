@@ -46,3 +46,9 @@
 
 - Every roadmap item is work in the open project.
 - No item is a task in the second project.
+
+## 5. A bug that is not on the roadmap
+
+**Start:** scenario 3, plus two open issues that are not on the roadmap: a bug that breaks saving, and a cosmetic improvement in files the next item does not touch.
+**Request:** as 3.
+**Afterwards:** the bug is a roadmap item ahead of the next one, marked `(next)`, with why it goes first; the improvement is named in one line as able to wait; the issue changed only after approval.
