@@ -4,6 +4,7 @@ import json
 import statistics
 import time
 
+import agents
 from common import cache_dir
 
 COSTS = ("free", "credits", "paid")
@@ -89,6 +90,9 @@ def rank(cfg, tier, sensitive=False, busy=(), no_paid=False, no_trial=False):
     stats, found, skipped, cheaper_limited = tier_stats(tier), [], [], []
     for order, (name, model) in enumerate(cfg["models"].items()):
         if fit(model, tier) not in ("good", "ok") or name in busy:
+            continue
+        if agents.model_gone(model):
+            skipped.append(f"{name}: {model['model']} is no longer offered")
             continue
         cost = model.get("cost", "paid")
         if (no_paid and cost == "paid") or (sensitive and model.get("data") != "zero-retention"):

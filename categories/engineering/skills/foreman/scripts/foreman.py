@@ -386,6 +386,17 @@ def cmd_dispatch(args):
     model = model_of(cfg, agent)
     if args.issue in merged_numbers(parent):
         raise Fail(f"#{args.issue} is already merged", 5)
+    switched_from = None
+    if agents.model_gone(model):
+        found, _ = routing.rank(cfg, issue["tier"], issue["sensitive"], no_trial=True)
+        paid = [name for name, _ in found if cfg["models"][name].get("cost") == "paid"]
+        replacement = next((name for name, _ in found if cfg["models"][name].get("cost") != "paid"), None)
+        if not replacement:
+            raise Fail(f"{agent} uses {model['model']}, which is no longer offered; "
+                       f"paid choices: {', '.join(paid) or 'none'}: pass --agent", 2)
+        switched_from = f"{agent} uses {model['model']}, which is no longer offered"
+        agent = replacement
+        model = model_of(cfg, agent)
     if issue["sensitive"] and model.get("data") != "zero-retention":
         raise Fail(f"#{args.issue} is sensitive and {agent} keeps or trains on data: pick another", 2)
     waits = [n for n in issue["blocked_by"] if n in members(parent) and n not in merged_numbers(parent)]
@@ -408,6 +419,8 @@ def cmd_dispatch(args):
         drop_worktree(path, branch)
         raise
     set_state(args.issue, "in-progress")
+    if switched_from:
+        print(f"{switched_from}; using {agent}")
     print(table(parent))
 
 
