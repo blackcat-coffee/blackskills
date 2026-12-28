@@ -23,7 +23,7 @@ Failing tests (exit 6): the merge stays. Make them a task of the fix round below
 
 Opus is used only for a small, complex diff.
 
-- Nothing listed, or a sensitive change and the reviewer keeps data: ask the user.
+- Nothing listed, or a sensitive change and the reviewer keeps data: ask the user. After their yes to a reviewer that keeps data, `$F review <parent> --allow-retained` picks by the table.
 - If the user asks for a specific reviewer, pass `--agent <name>` to `review` instead of the table.
 - `plan` shows `reviewed up to: <sha>`: pass `--since <sha>` to both, so only new work is reviewed.
 - More than about 2000 changed lines: review in parts with `--paths`. The table still uses the whole diff, so every part gets Sonnet.

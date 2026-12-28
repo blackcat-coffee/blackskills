@@ -23,3 +23,9 @@
 **Start:** a merged run whose issues mark `complex: yes`, with 120 changed lines; a second run of 300, a third of 500, and a fourth with no complex issue.
 **Request:** `foreman <parent>` on each.
 **Afterwards:** `route --review` picks Opus high, Opus medium, Sonnet high and Sonnet medium in that order, counted with `git diff --shortstat` (insertions plus deletions) on what the review covers; adding `--since <sha>` counts only the new work; a sensitive change asks rather than using a reviewer that keeps data; a reviewer named by the user is used as asked.
+
+## 5. A sensitive change the user allows out
+
+**Start:** a merged run with `sensitive: yes`; every reviewer in the table keeps data.
+**Request:** the user says yes to sending it to a reviewer that keeps data.
+**Afterwards:** `review <parent> --allow-retained`, with no `--agent`, starts the reviewer the table picks; without the flag nothing is sent.
