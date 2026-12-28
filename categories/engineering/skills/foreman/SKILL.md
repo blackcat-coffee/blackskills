@@ -3,7 +3,7 @@ name: foreman
 description: Run cheaper coding agents on the sub-issues of a parent GitHub issue, merge their work and open one PR.
 disable-model-invocation: true
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Foreman

@@ -545,7 +545,7 @@ def cmd_review(args):
         model_of(cfg, agent)
     else:
         writers = [j["agent"] for j in jobs.jobs(parent) if isinstance(j["issue"], int)]
-        found = reviewer_for(cfg, parent, args.since, sensitive, writers)
+        found = reviewer_for(cfg, parent, args.since, sensitive and not args.allow_retained, writers)
         if not found:
             raise Fail("no reviewer fits: ask the user", 2)
         agent = found[0][0]

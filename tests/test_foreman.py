@@ -295,6 +295,8 @@ class ReviewerTest(ForemanTest):
         self.assertIn("no worker fits: ask the user", self.foreman("route", "--review", 1, code=3))
         self.assertIn("no reviewer fits: ask the user", self.foreman("review", 1, code=2))
         self.assertIn("keeps data: ask the user", self.foreman("review", 1, "--agent", "claude-opus-high", code=2))
+        self.foreman("review", 1, "--allow-retained")
+        self.assertIn("review1 done (claude-opus-high)", self.foreman("wait", 1, "--timeout", 40))
 
 
 class UnitTest(unittest.TestCase):

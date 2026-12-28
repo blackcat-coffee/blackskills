@@ -16,9 +16,9 @@ A finished, reviewed PR with little of the session's context and no babysitting.
 - A sub-issue that fails for good: finish the independent ones, stop and ask, no PR.
 - No cap on sub-issues. `max_parallel` 3 and `max_paid` 1 by default.
 - A blocked parent is not started.
-- Finish: merge main, one review by a model that preferably wrote none of the code, one fix round with all findings in one sub-issue, one PR, a draft if blockers remain. Never merge. Later work gets a review of the new changes only.
+- Finish: merge main, one review by the model the table below picks, one fix round with all findings in one sub-issue, one PR, a draft if blockers remain. Never merge. Later work gets a review of the new changes only.
 - The reviewer's model and effort come from the diff's changed lines (`git diff --shortstat`, insertions plus deletions, on what the review covers including `--since`) and whether any issue of the run is `complex: yes`: up to 150 and complex -> Opus high; 151 to 400 and complex -> Opus medium; over 400 and complex -> Sonnet high; otherwise -> Sonnet medium. Opus only for a small, complex diff. The 150 and 400 limits are guesses. A diff reviewed in parts (over about 2000 lines) uses the whole diff's size, so every part gets Sonnet. The user may ask for a specific reviewer on a run.
-- A sensitive change is not sent to a reviewer that keeps data without the user's yes (guess: added at build).
+- A sensitive change is not sent to a reviewer that keeps data without the user's yes (guess: added at build). With that yes, the table picks as usual.
 - Context: stay below about 40% of the window where possible. `SKILL.md` under 2,000 tokens, one command with short output, logs and full diffs never read, a 4-issue run adds at most 30k tokens (guess, unmeasured).
 - Config in `~/.config/foreman/workers.toml`, a repo's `workers.toml` overrides it. The model catalog ships with the skill; the worker history carries over from the old skill.
 - Token and time report covers workers, not the session itself.
