@@ -55,6 +55,8 @@ The skill runs these; you rarely need them. They are subcommands of `scripts/for
 | `stop <parent> <issue>` | Stop a worker |
 | `limits list`, `limits clear <provider>` | Usage limits it knows of |
 | `plan <parent>` | Each issue's state |
+| `queue [parent...]` | Which parents a queue runs, in order, and which it skips |
+| `merge-order <parent...>` | The order to merge a queue's pull requests in |
 
 Run state and worker logs are in `~/.cache/foreman/`. In your repository it adds `.worktrees/` and `.foreman-test.sh` to `.git/info/exclude`.
 

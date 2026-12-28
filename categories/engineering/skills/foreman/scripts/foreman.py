@@ -284,6 +284,82 @@ def cmd_plan(args):
         print(f"{line} | {issue['title'][:60]}")
 
 
+def open_prs():
+    """The open PR of each parent that has one, by parent number."""
+    listed = json.loads(gh("pr", "list", "--state", "open", "--limit", "100", "--json",
+                           "number,url,headRefName,isDraft,additions,deletions,files"))
+    found = {}
+    for pr in listed:
+        if match := re.match(r"feat/(\d+)-", pr.get("headRefName", "")):
+            found[int(match[1])] = pr
+    return found
+
+
+def open_parents():
+    listed = gh("issue", "list", "--label", "work-breakdown", "--state", "open", "--limit", "100", "--json", "number")
+    return sorted(issue["number"] for issue in json.loads(listed))
+
+
+def waiting_on(number, parents):
+    """The listed parents that are blocked by this one."""
+    return [n for n, issue in parents.items() if number in issue["blocked_by"]]
+
+
+def cmd_queue(args):
+    numbers = args.parents or open_parents()
+    if args.parents:
+        loose = [n for n in numbers if not sub_issue_numbers(n)]
+        if len(loose) == len(numbers):
+            print(f"loose issues, no queue: run `plan {' '.join(map(str, numbers))}`")
+            return
+        if loose:
+            raise Fail(f"mixed: {', '.join(f'#{n}' for n in loose)} has no sub-issues: ask the user", 2)
+    parents, prs = {n: view_issue(n) for n in numbers}, open_prs()
+    run_now, skipped = [], []
+    for number, issue in parents.items():
+        blockers = [n for n in issue["blocked_by"] if view_issue(n)["state"] == "OPEN"]
+        name = f"#{number} {issue['title']}"
+        if number in prs:
+            skipped.append(f"skip: {name} (has PR {prs[number]['url']})")
+        elif blockers:
+            skipped.append(f"skip: {name} (waits for {', '.join(f'#{n}' for n in blockers)})")
+        elif issue["state"] == "OPEN":
+            resume = ", resume" if jobs.feature_branch(number) else ""
+            run_now.append((-len(waiting_on(number, parents)), number, f"run: {name}{resume}"))
+        else:
+            skipped.append(f"skip: {name} (closed)")
+    print("\n".join([line for *_, line in sorted(run_now)] + skipped) or "nothing to queue")
+
+
+def cmd_merge_order(args):
+    prs = open_prs()
+    built = {n: prs[n] for n in args.parents if n in prs}
+    parents = {n: view_issue(n) for n in set(open_parents()) | set(built)}
+    files = {n: {f["path"] for f in pr["files"]} for n, pr in built.items()}
+    ordered, free, drafts = [], [], []
+    for number, pr in built.items():
+        shares = sorted(n for n, other in built.items() if n != number and not other["isDraft"] and files[n] & files[number])
+        waits = waiting_on(number, parents)
+        if pr["isDraft"]:
+            drafts.append(f"not ready (draft): {pr['url']} (#{number})")
+        elif shares or waits:
+            ordered.append((-len(waits), pr["additions"] + pr["deletions"], number, shares, waits))
+        else:
+            free.append(f"any time: {pr['url']} (#{number})")
+    done = set()
+    for position, (_, size, number, shares, waits) in enumerate(sorted(ordered), 1):
+        reasons = [f"{', '.join(f'#{n}' for n in waits)} waits for it"] if waits else []
+        if earlier := [n for n in shares if n in done]:
+            reasons.append(f"changes files of {', '.join(f'#{n}' for n in earlier)}: after that merge, "
+                           f"`update {number}` and push")
+        elif shares:
+            reasons.append(f"changes files of {', '.join(f'#{n}' for n in shares)}, {size} lines")
+        done.add(number)
+        print(f"{position}. {built[number]['url']} (#{number}): {'; '.join(reasons)}")
+    for line in free + drafts + [f"no open PR: #{n}" for n in args.parents if n not in built]:
+        print(line)
+
+
 def cmd_start(args):
     root, parent = repo_root(), args.parent
     branch = jobs.feature_branch(parent)
@@ -656,6 +732,8 @@ def parser():
                                                   type=yes_no), arg("--since", default=""),
         arg("parent", type=int, nargs="?"))
     add("plan", cmd_plan, "the issues of a parent and what each still needs", arg("issues", type=int, nargs="+"))
+    add("queue", cmd_queue, "which parents a queue runs, in order", arg("parents", type=int, nargs="*"))
+    add("merge-order", cmd_merge_order, "the order to merge the queue's PRs", arg("parents", type=int, nargs="+"))
     add("start", cmd_start, "make the feature branch and worktree", parent)
     add("dispatch", cmd_dispatch, "start a worker on an issue", parent, issue, arg("--agent"))
     add("wait", cmd_wait, "until a worker ends", parent, arg("--timeout", type=int, default=540))

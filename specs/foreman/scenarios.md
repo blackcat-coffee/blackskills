@@ -29,3 +29,15 @@
 **Start:** a merged run with `sensitive: yes`; every reviewer in the table keeps data.
 **Request:** the user says yes to sending it to a reviewer that keeps data.
 **Afterwards:** `review <parent> --allow-retained`, with no `--agent`, starts the reviewer the table picks; without the flag nothing is sent.
+
+## 6. A queue
+
+**Start:** three open `work-breakdown` parents without a PR: A, B, and C, which is blocked by A. A and B change the same file.
+**Request:** `foreman`.
+**Afterwards:** the list and order are shown and confirmed once, with every foreseeable question; A and B each run in a fresh sub-agent, one at a time, and each has an open PR without a merge; C is skipped as waiting for A; the report gives the PR links, a numbered merge order with reasons (A first, because C waits for it), and says to update the second PR after merging the first.
+
+## 7. Something gets stuck in a queue
+
+**Start:** two named parents, and a sub-issue of the first fails for good.
+**Request:** `foreman <a> <b>`.
+**Afterwards:** the first gets no PR and is listed as waiting for the user with the reason; the second still runs and gets its PR. Had every suitable worker been at its limit, the queue would have stopped and said when the limit resets.

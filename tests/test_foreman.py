@@ -27,6 +27,9 @@ elif args[:2] == ["issue", "edit"]:
 elif args[0] == "api":
     number = args[2].split("/")[-2]
     print("\\n".join(str(n) for n in data["subs"].get(number, [])))
+elif args[:2] == ["issue", "list"]:
+    print(json.dumps([{"number": int(n)} for n, i in data["issues"].items()
+                      if i["state"] == "OPEN" and "work-breakdown" in i.get("labels", [])]))
 elif args[:2] == ["pr", "list"]:
     print(json.dumps(data.get("prs", [])))
 json.dump(data, open(path, "w"))
@@ -297,6 +300,61 @@ class ReviewerTest(ForemanTest):
         self.assertIn("keeps data: ask the user", self.foreman("review", 1, "--agent", "claude-opus-high", code=2))
         self.foreman("review", 1, "--allow-retained")
         self.assertIn("review1 done (claude-opus-high)", self.foreman("wait", 1, "--timeout", 40))
+
+
+class QueueTest(ForemanTest):
+    def parents(self, blocked=None, subs=None, prs=()):
+        blocked = blocked or {}
+        issues = {str(n): {"title": f"Feature {n}", "state": "OPEN", "labels": ["work-breakdown"],
+                           "body": f"## Goal\nx\n\n## Blocked by\n{blocked.get(n, 'None')}\n"}
+                  for n in (1, 2, 3)}
+        self.issues.write_text(json.dumps({
+            "issues": issues, "subs": {"1": [11], "2": [12], "3": [13]} if subs is None else subs,
+            "prs": list(prs)}))
+
+    def pr(self, parent, *files, draft=False, lines=10):
+        return {"number": parent + 100, "url": f"https://pr/{parent}", "headRefName": f"feat/{parent}-x",
+                "isDraft": draft, "additions": lines, "deletions": 0, "files": [{"path": f} for f in files]}
+
+    def test_queues_open_parents_and_skips_blocked_and_finished_ones(self):
+        self.parents(blocked={1: "#2"}, prs=[self.pr(3, "a")])
+        output = self.foreman("queue")
+        self.assertIn("run: #2 Feature 2", output)
+        self.assertIn("skip: #1 Feature 1 (waits for #2)", output)
+        self.assertIn("skip: #3 Feature 3 (has PR https://pr/3)", output)
+
+    def test_runs_first_what_others_wait_for(self):
+        self.parents(blocked={1: "#3"})
+        runs = [line for line in self.foreman("queue").splitlines() if line.startswith("run:")]
+        self.assertEqual([line.split()[1] for line in runs], ["#3", "#2"])
+
+    def test_named_issues_without_sub_issues_are_loose(self):
+        self.parents(subs={})
+        self.assertIn("loose issues", self.foreman("queue", 1, 2))
+        self.parents(subs={"1": [11]})
+        self.assertIn("mixed", self.foreman("queue", 1, 2, code=2))
+
+    def test_orders_merges_by_who_waits_then_size_of_overlapping_prs(self):
+        self.parents(blocked={3: "#2"}, prs=[self.pr(1, "shared", lines=5), self.pr(2, "shared", lines=50)])
+        lines = self.foreman("merge-order", 1, 2).splitlines()
+        self.assertIn("1. https://pr/2", lines[0])
+        self.assertIn("#3 waits for it", lines[0])
+        self.assertIn("2. https://pr/1", lines[1])
+        self.assertIn("update", lines[1])
+
+    def test_merge_order_leaves_independent_prs_free_and_drafts_last(self):
+        self.parents(prs=[self.pr(1, "a"), self.pr(2, "b", draft=True)])
+        output = self.foreman("merge-order", 1, 2)
+        self.assertIn("any time: https://pr/1", output)
+        self.assertIn("not ready (draft): https://pr/2", output)
+
+
+    def test_merge_order_sees_a_wait_between_two_prs_and_names_a_missing_one(self):
+        self.parents(blocked={1: "#2"}, prs=[self.pr(1, "a"), self.pr(2, "b")])
+        lines = self.foreman("merge-order", 1, 2, 3).splitlines()
+        self.assertIn("1. https://pr/2", lines[0])
+        self.assertIn("#1 waits for it", lines[0])
+        self.assertIn("no open PR: #3", lines)
 
 
 class UnitTest(unittest.TestCase):
