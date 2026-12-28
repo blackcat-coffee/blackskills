@@ -12,6 +12,11 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parent.parent / "categories/engineering/skills/foreman/scripts"
 sys.path.insert(0, str(SCRIPTS))
 
+# A foreman worker disables pushes through GIT_CONFIG_*; tests may push to their own temp repos.
+os.environ.pop("GIT_CONFIG_COUNT", None)
+for variable in [name for name in os.environ if name.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_"))]:
+    os.environ.pop(variable)
+
 FAKE_GH = '''#!/usr/bin/env python3
 import json, os, sys
 path = os.environ["FAKE_ISSUES"]
@@ -162,6 +167,10 @@ class ForemanTest(unittest.TestCase):
         self.foreman("start", 1)
         self.foreman("dispatch", 1, number)
         return self.foreman("wait", 1, "--timeout", 40)
+
+    def job_files(self):
+        runs = self.root / ".cache/foreman/runs"
+        return sorted(runs.rglob("*.job.json")) if runs.exists() else []
 
 
 class FlowTest(ForemanTest):
@@ -317,6 +326,38 @@ class GoneModelTest(ForemanTest):
         self.assertIn("claude-sonnet-medium", output)
         self.assertIn("--agent", output)
         self.assertFalse((self.repo / ".worktrees/issue-2").exists())
+
+    def test_review_refuses_a_gone_worker_and_starts_nothing(self):
+        self.configure(providers=("opencode",))
+        self.plan_issues(body("good", 2))
+        self.offers("opencode/hy4-flash-free")
+        self.foreman("start", 1)
+
+        output = self.foreman("review", 1, "--agent", "builder-deepseek", code=2)
+
+        self.assertIn("builder-deepseek uses opencode/deepseek-v4.1-flash-free, which is no longer offered", output)
+        self.assertEqual(self.job_files(), [])
+
+    def test_resolve_refuses_a_gone_worker_and_starts_nothing(self):
+        self.configure(providers=("opencode",))
+        self.plan_issues(body("good", 2))
+        self.offers("opencode/hy4-flash-free")
+        self.foreman("start", 1)
+        feature = self.repo / ".worktrees/feat-1"
+        (feature / "conflict.txt").write_text("feature\n")
+        self.git("add", "conflict.txt", cwd=feature)
+        self.git("commit", "-qm", "feature", cwd=feature)
+        (self.repo / "conflict.txt").write_text("main\n")
+        self.git("add", "conflict.txt")
+        self.git("commit", "-qm", "main")
+        merge = subprocess.run(["git", "merge", "main"], cwd=feature, env=self.env,
+                               capture_output=True, text=True)
+        self.assertNotEqual(merge.returncode, 0)
+
+        output = self.foreman("resolve", 1, "--agent", "builder-deepseek", code=2)
+
+        self.assertIn("builder-deepseek uses opencode/deepseek-v4.1-flash-free, which is no longer offered", output)
+        self.assertEqual(self.job_files(), [])
 
 
 class ReviewerTest(ForemanTest):
