@@ -25,6 +25,32 @@ def installed():
     return [name for name in PROVIDERS if shutil.which(name)]
 
 
+_UNREAD = object()
+_offered_models = _UNREAD
+
+
+def opencode_models():
+    """The model ids `opencode models` offers, or None when the list cannot be read."""
+    global _offered_models
+    if _offered_models is _UNREAD:
+        try:
+            result = subprocess.run(["opencode", "models"], capture_output=True, text=True,
+                                    errors="replace", timeout=5)
+            lines = {line.strip() for line in result.stdout.splitlines() if line.strip()}
+            _offered_models = lines if result.returncode == 0 and lines else None
+        except (OSError, subprocess.TimeoutExpired):
+            _offered_models = None
+    return _offered_models
+
+
+def model_gone(model):
+    """Whether an OpenCode model is no longer listed by `opencode models`."""
+    if model.get("provider") != "opencode":
+        return False
+    offered = opencode_models()
+    return offered is not None and model.get("model") not in offered
+
+
 def worker_env(provider, worktree):
     """The environment of a worker: no push, no GitHub login, none of the user's instructions."""
     env = dict(os.environ)
