@@ -190,6 +190,8 @@ PIECE = 6000
 # Seconds for all the counting: an agent's shell may kill a command after 120,
 # and size must never fail a check.
 SECONDS = 90
+# OpenCode's own default may be a slow local model, so name a hosted one.
+DEFAULT_MODEL = "opencode/deepseek-v4.1-flash-free"
 
 
 def answer(command, prompt, folder, seconds):
@@ -217,10 +219,10 @@ def ask_claude(prompt, folder, seconds):
     return sum(usage.get(key, 0) for key in keys)
 
 
-def ask_opencode(prompt, folder, seconds):
+def ask_opencode(prompt, folder, seconds, model):
     """The input tokens OpenCode reports, with every permission denied."""
     Path(folder, "opencode.json").write_text('{"permission": {"*": "deny"}}')
-    command = ["opencode", "run", "--archived", "--format", "json"]
+    command = ["opencode", "run", "--archived", "--format", "json", "--model", model]
     for line in answer(command, prompt, folder, seconds).splitlines():
         event = json.loads(line)
         if event.get("type") == "step_finish":
@@ -289,17 +291,18 @@ def save_tokens(path, counts):
         pass
 
 
-def token_key(name, piece):
-    return hashlib.sha256(f"{name}\0{piece}".encode()).hexdigest()
+def token_key(name, piece, model=None):
+    identity = f"{name} ({model})" if model else name
+    return hashlib.sha256(f"{identity}\0{piece}".encode()).hexdigest()
 
 
-def count_all(texts, agent, seconds):
+def count_all(texts, agent, seconds, model=None):
     """Each text's tokens, as the agent's model counts them. None where it did not answer."""
     name, ask, at_once = AGENTS[agent]
     path = cache_file()
     saved = load_tokens(path) if path is not None else {}
     wanted = sorted({piece for text in texts for piece in pieces(text)})
-    keys = {piece: token_key(name, piece) for piece in wanted}
+    keys = {piece: token_key(name, piece, model if agent == "opencode" else None) for piece in wanted}
     missing = [piece for piece in wanted if keys[piece] not in saved]
     empty = None
     if missing:
@@ -314,6 +317,8 @@ def count_all(texts, agent, seconds):
                 # Claude Code reads the file an `@path` names and sends it too, even with tools off.
                 piece = piece.replace("@", "(at)")
                 try:
+                    if agent == "opencode":
+                        return ask(PREFIX + piece, folder, left, model)
                     return ask(PREFIX + piece, folder, left)
                 except Exception:  # whatever an agent does, the check carries on
                     failed.set()
@@ -436,10 +441,12 @@ def size_line(name, ref, now, before_files, counts):
     return line
 
 
-def size_report(agent, seconds):
+def size_report(agent, seconds, model=None):
     """Every skill's token size, and its growth since `main`. There is no limit."""
     if not agent:
         return "Token size: not counted. Run this in Claude Code or OpenCode, or pass --count."
+    if agent == "opencode" and not model:
+        model = DEFAULT_MODEL
     ref = main_ref()
     skills = []
     for folder in skill_folders():
@@ -448,10 +455,13 @@ def size_report(agent, seconds):
         skills.append((f"{folder.parts[-3]}/{folder.name}", now, before_files))
     texts = [text for _, now, _ in skills for text in now.values()]
     texts += [text for *_, files in skills if files for text in parts_of(files).values()]
-    counts = count_all(texts, agent, seconds)
+    counts = count_all(texts, agent, seconds, model)
     if counts is None:
         return f"Token size: not counted, {AGENTS[agent][0]} did not answer."
-    heading = f"Token size, counted by {AGENTS[agent][0]}:"
+    counted_by = AGENTS[agent][0]
+    if agent == "opencode":
+        counted_by += f" ({model})"
+    heading = f"Token size, counted by {counted_by}:"
     if not ref:
         heading += " no main branch to compare with"
     return "\n".join([heading, *(size_line(name, ref, now, files, counts) for name, now, files in skills)])
@@ -464,15 +474,19 @@ def main():
         help="the agent that counts the tokens (default: the one this runs in)",
     )
     parser.add_argument("--seconds", type=int, default=SECONDS, help="the most time to spend counting")
+    parser.add_argument(
+        "--model", help=f"the OpenCode model, as provider/model (default: {DEFAULT_MODEL})",
+    )
     args = parser.parse_args()
     agent = args.count
+    model = args.model if agent == "opencode" else None
     problems = name_problems()
     for folder in skill_folders():
         for check in (front_matter_problems, link_problems, credit_problems, template_problems):
             problems += check(folder)
     for problem in problems:
         print(problem, file=sys.stderr, flush=True)
-    print(size_report(None if agent == "none" else agent, args.seconds))
+    print(size_report(None if agent == "none" else agent, args.seconds, model))
     return 1 if problems else 0
 
 
