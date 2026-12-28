@@ -326,18 +326,20 @@ def cmd_queue(args):
         elif issue["state"] == "OPEN":
             resume = ", resume" if jobs.feature_branch(number) else ""
             run_now.append((-len(waiting_on(number, parents)), number, f"run: {name}{resume}"))
+        else:
+            skipped.append(f"skip: {name} (closed)")
     print("\n".join([line for *_, line in sorted(run_now)] + skipped) or "nothing to queue")
 
 
 def cmd_merge_order(args):
     prs = open_prs()
     built = {n: prs[n] for n in args.parents if n in prs}
-    others = {n: view_issue(n) for n in set(open_parents()) - set(built)}
+    parents = {n: view_issue(n) for n in set(open_parents()) | set(built)}
     files = {n: {f["path"] for f in pr["files"]} for n, pr in built.items()}
     ordered, free, drafts = [], [], []
     for number, pr in built.items():
-        shares = sorted(n for n in built if n != number and files[n] & files[number])
-        waits = waiting_on(number, others)
+        shares = sorted(n for n, other in built.items() if n != number and not other["isDraft"] and files[n] & files[number])
+        waits = waiting_on(number, parents)
         if pr["isDraft"]:
             drafts.append(f"not ready (draft): {pr['url']} (#{number})")
         elif shares or waits:
@@ -354,7 +356,7 @@ def cmd_merge_order(args):
             reasons.append(f"changes files of {', '.join(f'#{n}' for n in shares)}, {size} lines")
         done.add(number)
         print(f"{position}. {built[number]['url']} (#{number}): {'; '.join(reasons)}")
-    for line in free + drafts:
+    for line in free + drafts + [f"no open PR: #{n}" for n in args.parents if n not in built]:
         print(line)
 
 

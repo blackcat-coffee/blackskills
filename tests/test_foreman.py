@@ -349,6 +349,14 @@ class QueueTest(ForemanTest):
         self.assertIn("not ready (draft): https://pr/2", output)
 
 
+    def test_merge_order_sees_a_wait_between_two_prs_and_names_a_missing_one(self):
+        self.parents(blocked={1: "#2"}, prs=[self.pr(1, "a"), self.pr(2, "b")])
+        lines = self.foreman("merge-order", 1, 2, 3).splitlines()
+        self.assertIn("1. https://pr/2", lines[0])
+        self.assertIn("#1 waits for it", lines[0])
+        self.assertIn("no open PR: #3", lines)
+
+
 class UnitTest(unittest.TestCase):
     def test_commits_keep_the_users_name_when_opencode_gets_an_empty_home(self):
         import agents
