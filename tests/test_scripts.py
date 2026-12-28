@@ -426,6 +426,52 @@ class SizeTest(LibraryTest):
         self.assertIn("counted by OpenCode", out)
         self.assertIn("ai/alpha: description 3, main file 100, extra files 20\n", out)
 
+    def test_opencode_counts_with_the_hosted_model_by_default(self):
+        self.add_sized()
+
+        out = self.report(OPENCODE="1")
+
+        model = "opencode/deepseek-v4.1-flash-free"
+        self.assertIn(f"Token size, counted by OpenCode ({model}):", out)
+        self.assertTrue(self.calls())
+        for call in self.calls():
+            args = call["args"]
+            self.assertEqual(args[args.index("--model") + 1], model)
+
+    def test_model_overrides_the_default_for_opencode(self):
+        self.add_sized()
+
+        out = self.report("--count", "opencode", "--model", "anthropic/claude")
+
+        self.assertIn("counted by OpenCode (anthropic/claude):", out)
+        self.assertTrue(self.calls())
+        for call in self.calls():
+            args = call["args"]
+            self.assertEqual(args[args.index("--model") + 1], "anthropic/claude")
+
+    def test_the_model_is_not_passed_to_claude_code(self):
+        self.add_sized()
+
+        out = self.report(CLAUDECODE="1", *["--model", "anthropic/claude"])
+
+        self.assertIn("counted by Claude Code:", out)
+        for call in self.calls():
+            self.assertNotIn("--model", call["args"])
+
+    def test_counts_are_kept_per_opencode_model(self):
+        self.add_sized()
+        self.commit_on_main()
+        self.report("--count", "opencode")
+        self.log.unlink()
+
+        out = self.report("--count", "opencode", "--model", "anthropic/claude")
+
+        self.assertIn("ai/alpha: description 3, main file 100, extra files 20\n", out)
+        self.assertTrue(self.calls())
+        for call in self.calls():
+            args = call["args"]
+            self.assertEqual(args[args.index("--model") + 1], "anthropic/claude")
+
     def test_the_agent_can_be_named(self):
         self.add_sized()
 
@@ -465,14 +511,47 @@ class SizeTest(LibraryTest):
         self.add_sized()
         self.fake("claude", "sys.exit(1)")
 
-        self.assertIn("Token size: not counted, Claude Code did not answer", self.report(CLAUDECODE="1"))
+        out = self.report(CLAUDECODE="1")
+
+        self.assertIn("Token size: not counted, Claude Code did not answer: exited with code 1", out)
 
     def test_never_fails_when_the_agent_is_not_installed(self):
         self.add_sized()
 
         out = self.report("--count", "claude", PATH=str(self.root))
 
-        self.assertIn("did not answer", out)
+        self.assertIn("Token size: not counted, Claude Code did not answer: not installed", out)
+
+    def test_shows_an_opencode_error_reason(self):
+        self.add_sized()
+        message = "Free usage limit reached. Try again later."
+        error = json.dumps({"type": "error", "error": {"type": "provider.free-limit", "message": message}})
+        self.fake("opencode", f"print({error!r}); sys.exit(1)")
+
+        out = self.report(OPENCODE="1")
+
+        self.assertIn(f"Token size: not counted, OpenCode did not answer: {message}", out)
+
+    def test_shows_a_claude_code_error_reason(self):
+        self.add_sized()
+        message = "You have reached your limit."
+        reply = json.dumps({"is_error": True, "result": message})
+        self.fake("claude", f"print({reply!r}); sys.exit(1)")
+
+        out = self.report(CLAUDECODE="1")
+
+        self.assertIn(f"Token size: not counted, Claude Code did not answer: {message}", out)
+
+    def test_shows_a_short_reason_for_a_long_error(self):
+        self.add_sized()
+        error = json.dumps({"type": "error", "error": {"message": "Too long: " + "x" * 400}})
+        self.fake("opencode", f"print({error!r}); sys.exit(1)")
+
+        out = self.report(OPENCODE="1")
+
+        line = next(line for line in out.splitlines() if line.startswith("Token size: not counted"))
+        self.assertTrue(line.endswith("..."))
+        self.assertLessEqual(len(line), len("Token size: not counted, OpenCode did not answer: ") + 200)
 
     def git(self, *args):
         who = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
@@ -559,7 +638,7 @@ class SizeTest(LibraryTest):
 
         out = self.report("--seconds", "1", CLAUDECODE="1")
 
-        self.assertIn("did not answer", out)
+        self.assertIn("did not answer: time limit ran out; raise --seconds", out)
         self.assertLess(time.monotonic() - start, 10)
 
     def test_stops_asking_after_the_first_failure(self):
@@ -571,6 +650,17 @@ class SizeTest(LibraryTest):
 
         self.assertIn("main file ?", out)
         self.assertEqual(len(self.calls()), 2)
+
+    def test_a_partly_failed_count_shows_the_reason(self):
+        self.add_sized()
+        error = json.dumps({"type": "error", "error": {"message": "Free usage limit reached."}})
+        self.fake("opencode", f"if 'y y y' in text: print({error!r}); sys.exit(1)\n{REPLIES['opencode']}")
+
+        out = self.report(OPENCODE="1")
+
+        self.assertIn("description 3, main file 100, extra files ?", out)
+        self.assertIn("Missing counts: Free usage limit reached.", out)
+        self.assertNotIn("did not answer", out)
 
     def test_a_file_mention_in_a_skill_is_never_sent_as_one(self):
         folder = self.add_sized()

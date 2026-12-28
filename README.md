@@ -66,7 +66,7 @@ By hand, put it in `categories/<category>/skills/<name>/SKILL.md`. Outside Claud
 python3 -m unittest discover -s tests   # tests for the scripts
 ```
 
-Inside Claude Code or OpenCode, the check also reports each skill's token size and its growth since `main`. The agent counts, with your own login, which sends the skill's text to its model and uses a little quota. Elsewhere, pass `--count claude` or `--count opencode`; `--count none` turns it off. Counting stops after 90 seconds or the first failure, showing `?` for what is left; `--seconds` gives it longer.
+Inside Claude Code or OpenCode, the check also reports each skill's token size and its growth since `main`. The agent counts, with your own login, which sends the skill's text to its model and uses a little quota. Elsewhere, pass `--count claude` or `--count opencode`; `--count none` turns it off. OpenCode counts with `opencode/deepseek-v4.1-flash-free` unless `--model provider/model` names another, never with its own configured default; saved counts are kept per model. Counting stops after 90 seconds or the first failure, showing `?` for what is left; when counting fails, the report shows the agent's reason in one line, and `--seconds` gives it longer.
 
 A new category also needs `categories/<category>/.claude-plugin/plugin.json` and an entry in `.claude-plugin/marketplace.json`.
 
