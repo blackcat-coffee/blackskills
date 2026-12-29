@@ -1,3 +1,4 @@
+import contextlib
 import json
 import os
 import subprocess
@@ -18,7 +19,7 @@ for variable in [name for name in os.environ if name.startswith(("GIT_CONFIG_KEY
     os.environ.pop(variable)
 
 FAKE_GH = '''#!/usr/bin/env python3
-import json, os, sys
+import json, os, sys, time
 path = os.environ["FAKE_ISSUES"]
 data = json.load(open(path))
 args = sys.argv[1:]
@@ -37,6 +38,15 @@ elif args[:2] == ["issue", "list"]:
     print(json.dumps([{"number": int(n)} for n, i in data["issues"].items()
                       if i["state"] == "OPEN" and "work-breakdown" in i.get("labels", [])]))
 elif args[:2] == ["pr", "list"]:
+    pause = os.environ.get("FAKE_GH_PAUSE")
+    if pause and os.path.exists(pause):
+        os.unlink(pause)
+        open(os.environ["FAKE_GH_SEEN"], "w").write("")
+        release = os.environ["FAKE_GH_RELEASE"]
+        for _ in range(500):
+            if os.path.exists(release):
+                break
+            time.sleep(0.02)
     if os.environ.get("FAKE_GH_FAIL") == "pr-list":
         sys.exit(1)
     prs = data.get("prs", [])
@@ -111,7 +121,7 @@ say({"type": "text", "part": {"text": "Blocking: none"}})
 '''
 
 FAKE_HERDR = '''#!/usr/bin/env python3
-import json, os, sys
+import json, os, signal, sys, time
 log = os.environ["FAKE_HERDR_LOG"]
 state = os.environ["FAKE_HERDR_STATE"]
 args = sys.argv[1:]
@@ -119,6 +129,15 @@ with open(log, "a") as f:
     f.write(json.dumps(args) + "\\n")
 s = json.loads(open(state).read()) if os.path.exists(state) else {"next": 1, "dead": []}
 if args[:2] == ["pane", "split"]:
+    pause = os.environ.get("FAKE_HERDR_PAUSE")
+    if pause and os.path.exists(pause):
+        os.unlink(pause)
+        open(os.environ["FAKE_HERDR_SEEN"], "w").write("")
+        release = os.environ["FAKE_HERDR_RELEASE"]
+        for _ in range(500):
+            if os.path.exists(release):
+                break
+            time.sleep(0.02)
     pane = f"pane-{s.get('next', 1)}"
     s["next"] = s.get("next", 1) + 1
     open(state, "w").write(json.dumps(s))
@@ -127,7 +146,14 @@ elif args[:2] == ["pane", "get"]:
     if args[2] in s.get("dead", []):
         sys.exit(1)
     print(json.dumps({"pane_id": args[2]}))
-elif args[:2] in (["pane", "send-text"], ["pane", "send-keys"], ["pane", "close"]):
+elif args[:2] in (["pane", "send-text"], ["pane", "send-keys"]):
+    sys.exit(0)
+elif args[:2] == ["pane", "close"]:
+    if os.environ.get("FAKE_HERDR_ORDER_LOG"):
+        with open(os.environ["FAKE_HERDR_ORDER_LOG"], "a") as f:
+            f.write(json.dumps([args[2], os.path.exists(os.environ["FAKE_HERDR_STATE_FILE"])]) + "\\n")
+    if os.environ.get("FAKE_HERDR_KILL_VIEW"):
+        os.kill(os.getppid(), signal.SIGKILL)
     sys.exit(0)
 else:
     sys.exit(1)
@@ -551,6 +577,28 @@ class PaneTest(ForemanTest):
     def pane_state(self, tab="tab1"):
         return json.loads(self.pane_state_path(tab).read_text())
 
+    @contextlib.contextmanager
+    def paused_watch(self, path, **extra):
+        pause, seen, release = (self.root / name for name in ("gh.pause", "gh.seen", "gh.release"))
+        pause.write_text("")
+        env = dict(self.env, FOREMAN_PANE_MERGE_POLL="0.1", FAKE_GH_PAUSE=str(pause),
+                   FAKE_GH_SEEN=str(seen), FAKE_GH_RELEASE=str(release), **extra)
+        proc = subprocess.Popen([sys.executable, str(SCRIPTS / "foreman.py"), "_pane", str(path)],
+                                cwd=self.repo, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            deadline = time.monotonic() + 10
+            while not seen.exists() and proc.poll() is None and time.monotonic() < deadline:
+                time.sleep(0.02)
+            self.assertTrue(seen.exists(), "watch did not reach gh")
+            yield release, proc
+        finally:
+            release.write_text("")
+            if proc.poll() is None:
+                proc.terminate()
+            out, err = proc.communicate(timeout=10)
+            self.assertEqual(err, "")
+            self.assertNotIn("Traceback", out + err)
+
     def test_opens_one_pane_and_adds_parents_to_it(self):
         self.plan_issues(body("good", 2))
         out = self.foreman_herdr("status", 1, "--pane")
@@ -804,6 +852,109 @@ class PaneTest(ForemanTest):
         out = self.foreman_herdr("status", 3, "--pane")
         self.assertIn("live table in pane pane-1", out)
         self.assertEqual(self.pane_state()["parents"], [2, 3])
+
+    def test_watch_keeps_a_parent_added_while_it_checks_merged(self):
+        self.plan_issues(body("good", 2))
+        path = self.pane_state_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"pane_id": "pane-1", "parents": [1],
+                                    "branches": {"1": "feat/1-make-files"}, "opened_at": time.time()}))
+        data = json.loads(self.issues.read_text())
+        data["prs"] = [{"number": 5, "headRefName": "feat/1-make-files", "state": "MERGED"}]
+        self.issues.write_text(json.dumps(data))
+
+        with self.paused_watch(path) as (release, proc):
+            out = self.foreman_herdr("status", 2, "--pane")
+            release.write_text("")
+            time.sleep(0.5)
+
+        self.assertIn("live table in pane pane-1", out)
+        self.assertTrue(path.exists())
+        self.assertEqual(self.pane_state()["parents"], [2])
+        self.assertNotIn(["pane", "close", "pane-1"], self.herdr_calls())
+        self.assertEqual([c[:2] for c in self.herdr_calls()].count(["pane", "split"]), 0)
+
+    def test_watch_keeps_a_parent_added_while_it_saves_a_branch(self):
+        self.plan_issues(body("good", 2))
+        self.foreman("start", 1)
+        path = self.pane_state_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"pane_id": "pane-1", "parents": [1], "opened_at": time.time()}))
+        data = json.loads(self.issues.read_text())
+        data["prs"] = [{"number": 5, "headRefName": "feat/1-make-files", "state": "OPEN"}]
+        self.issues.write_text(json.dumps(data))
+
+        with self.paused_watch(path) as (release, proc):
+            self.foreman_herdr("status", 2, "--pane")
+            release.write_text("")
+            time.sleep(0.5)
+
+        self.assertEqual(self.pane_state()["parents"], [1, 2])
+        self.assertEqual(self.pane_state()["branches"]["1"], "feat/1-make-files")
+        self.assertNotIn(["pane", "close", "pane-1"], self.herdr_calls())
+
+    def test_concurrent_status_pane_calls_split_one_pane_and_keep_both_parents(self):
+        self.plan_issues(body("good", 2))
+        pause, seen, release = (self.root / name for name in ("herdr.pause", "herdr.seen", "herdr.release"))
+        pause.write_text("")
+        env = dict(self.env, HERDR_ENV="1", HERDR_TAB_ID="tab1",
+                   FAKE_HERDR_PAUSE=str(pause), FAKE_HERDR_SEEN=str(seen), FAKE_HERDR_RELEASE=str(release))
+
+        def start(number):
+            return subprocess.Popen([sys.executable, str(SCRIPTS / "foreman.py"), "status", str(number), "--pane"],
+                                    cwd=self.repo, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+        first = start(1)
+        second = None
+        try:
+            deadline = time.monotonic() + 10
+            while not seen.exists() and first.poll() is None and time.monotonic() < deadline:
+                time.sleep(0.02)
+            self.assertTrue(seen.exists(), "first call did not reach herdr")
+            second = start(2)
+            release.write_text("")
+            out1, err1 = first.communicate(timeout=30)
+            out2, err2 = second.communicate(timeout=30)
+        finally:
+            release.write_text("")
+            for proc in (first, second):
+                if proc and proc.poll() is None:
+                    proc.kill()
+                    proc.communicate(timeout=5)
+
+        self.assertEqual(err1, "")
+        self.assertEqual(err2, "")
+        self.assertIn("live table in pane pane-1", out1)
+        self.assertIn("live table in pane pane-1", out2)
+        self.assertEqual([c[:2] for c in self.herdr_calls()].count(["pane", "split"]), 1)
+        self.assertEqual(self.pane_state()["parents"], [1, 2])
+
+    def test_watch_removes_state_before_closing_its_pane(self):
+        self.plan_issues(body("good", 2))
+        path = self.pane_state_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"pane_id": "pane-1", "parents": [1],
+                                    "branches": {"1": "feat/1-make-files"}, "opened_at": time.time()}))
+        data = json.loads(self.issues.read_text())
+        data["prs"] = [{"number": 5, "headRefName": "feat/1-make-files", "state": "MERGED"}]
+        self.issues.write_text(json.dumps(data))
+        order = self.root / "close-order.jsonl"
+        env = dict(self.env, FOREMAN_PANE_MERGE_POLL="0.1", FAKE_HERDR_KILL_VIEW="1",
+                   FAKE_HERDR_ORDER_LOG=str(order), FAKE_HERDR_STATE_FILE=str(path))
+        proc = subprocess.Popen([sys.executable, str(SCRIPTS / "foreman.py"), "_pane", str(path)],
+                                cwd=self.repo, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            out, err = proc.communicate(timeout=10)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.communicate(timeout=5)
+
+        self.assertEqual(err, "")
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertFalse(path.exists())
+        self.assertIn(["pane", "close", "pane-1"], self.herdr_calls())
+        self.assertEqual([json.loads(line) for line in order.read_text().splitlines()], [["pane-1", False]])
 
 
 class UnitTest(unittest.TestCase):
