@@ -72,6 +72,50 @@ act = act[1] if act else "review"
 def say(event):
     print(json.dumps(event), flush=True)
 say({"type": "system", "subtype": "init", "model": "fake-model"})
+if act == "handoff":
+    if "carrying on earlier work" in prompt:
+        open("handoff_prompt.txt", "w").write(prompt)
+        act = "good"
+    else:
+        open("wip.txt", "w").write("wip")
+        subprocess.run(["git", "add", "wip.txt"], check=True)
+        subprocess.run(["git", "commit", "-qm", "wip"], check=True)
+        open("dirty.txt", "w").write("dirty")
+        say({"type": "assistant", "message": {"id": "big", "usage": {"input_tokens": 500, "output_tokens": 1},
+             "content": [{"type": "text", "text": "halfway there"}]}})
+        time.sleep(60)
+if act == "stuckhandoff":
+    say({"type": "assistant", "message": {"id": "big", "usage": {"input_tokens": 500, "output_tokens": 1},
+         "content": [{"type": "text", "text": "working"}]}})
+    time.sleep(60)
+if act == "tasksmiss":
+    if "carrying on earlier work" in prompt:
+        open("handoff_prompt.txt", "w").write(prompt)
+        name = f"file{number[1]}.txt"
+        open(name, "w").write("done")
+        subprocess.run(["git", "add", name], check=True)
+        subprocess.run(["git", "commit", "-qm", "task2"], check=True)
+        say({"type": "assistant", "message": {"id": "m2", "usage": {"input_tokens": 10, "output_tokens": 10},
+             "content": [{"type": "text", "text": "task 1: done\\ntask 2: done"}]}})
+        say({"type": "result", "result": "task 1: done\\ntask 2: done"})
+        sys.exit(0)
+    else:
+        open("task1.txt", "w").write("done")
+        subprocess.run(["git", "add", "task1.txt"], check=True)
+        subprocess.run(["git", "commit", "-qm", "task1"], check=True)
+        say({"type": "assistant", "message": {"id": "m1", "usage": {"input_tokens": 10, "output_tokens": 10},
+             "content": [{"type": "text", "text": "task 1: done"}]}})
+        say({"type": "result", "result": "task 1: done"})
+        sys.exit(0)
+if act == "taskstuck":
+    if "carrying on earlier work" not in prompt:
+        open("task1.txt", "w").write("done")
+        subprocess.run(["git", "add", "task1.txt"], check=True)
+        subprocess.run(["git", "commit", "-qm", "task1"], check=True)
+    say({"type": "assistant", "message": {"id": "m1", "usage": {"input_tokens": 10, "output_tokens": 10},
+         "content": [{"type": "text", "text": "task 1: done"}]}})
+    say({"type": "result", "result": "task 1: done"})
+    sys.exit(0)
 if act == "silent":
     time.sleep(60)
 if act == "command":
@@ -83,12 +127,17 @@ if act == "command":
 if act == "limit":
     say({"type": "result", "is_error": True, "result": "You've hit your usage limit"})
     sys.exit(1)
+if act == "review":
+    say({"type": "assistant", "message": {"id": "m1", "usage": {"input_tokens": 500, "output_tokens": 10},
+         "content": [{"type": "text", "text": "Blocking: none"}]}})
+    say({"type": "result", "result": "Blocking: none"})
+    sys.exit(0)
 if act in ("good", "stray"):
     name = f"file{number[1]}.txt" if act == "good" else "other.txt"
     open(name, "w").write("done")
     subprocess.run(["git", "add", name], check=True)
     subprocess.run(["git", "commit", "-qm", "work"], check=True)
-say({"type": "assistant", "message": {"id": "m1", "usage": {"input_tokens": 900, "output_tokens": 100},
+say({"type": "assistant", "message": {"id": "m1", "usage": {"input_tokens": 10, "output_tokens": 990},
      "content": [{"type": "text", "text": "Blocking: none"}]}})
 say({"type": "result", "result": "Blocking: none"})
 '''
@@ -204,7 +253,8 @@ class ForemanTest(unittest.TestCase):
         path = self.root / ".config/foreman/workers.toml"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("[limits]\nmax_paid = 3\nsilence_min = 0.02\ntest_timeout_min = 0.2\n"
-                        + "".join(f"[providers.{provider}]\n" for provider in providers) + extra)
+                        + extra
+                        + "".join(f"[providers.{provider}]\n" for provider in providers))
 
     def plan_issues(self, *subs, parent_blocked="None"):
         issues = {"1": {"title": "Make files", "state": "OPEN", "body":
@@ -957,6 +1007,94 @@ class PaneTest(ForemanTest):
         self.assertEqual([json.loads(line) for line in order.read_text().splitlines()], [["pane-1", False]])
 
 
+class HandoffTest(ForemanTest):
+    def test_hands_off_a_large_context_worker_and_continues(self):
+        self.configure(extra="handoff_tokens = 100\nmax_handoffs = 2\n")
+        self.plan_issues(body("handoff", 2))
+
+        output = self.run_worker()
+
+        self.assertIn("#2 done", output)
+        result = [json.loads(p.read_text()) for p in (self.root / ".cache/foreman/runs").rglob("2-*.result.json")][0]
+        self.assertEqual(result["outcome"], "done")
+        self.assertEqual(result["handoffs"], 1)
+        self.assertGreaterEqual(result["tokens"], 1500)
+        worktree = self.repo / ".worktrees/issue-2"
+        self.assertTrue((worktree / "wip.txt").exists())
+        self.assertTrue((worktree / "dirty.txt").exists())
+        prompt = (worktree / "handoff_prompt.txt").read_text()
+        self.assertIn("carrying on earlier work", prompt)
+        self.assertIn("wip", prompt)
+        self.assertIn("dirty.txt", prompt)
+        self.assertIn("halfway there", prompt)
+
+    def test_stops_when_handoffs_are_exhausted(self):
+        self.configure(extra="handoff_tokens = 100\nmax_handoffs = 1\n")
+        self.plan_issues(body("stuckhandoff", 2))
+
+        output = self.run_worker()
+
+        self.assertIn("#2 handoffs", output)
+        result = [json.loads(p.read_text()) for p in (self.root / ".cache/foreman/runs").rglob("2-*.result.json")][0]
+        self.assertEqual(result["outcome"], "handoffs")
+        self.assertEqual(result["handoffs"], 1)
+        self.assertIn("ran out of handoffs", self.foreman("check", 1, 2, code=6))
+        self.assertIn("ran out of handoffs", self.foreman("merge", 1, 2, code=6))
+        self.assertIn("retry", self.foreman("fail", 1, 2))
+
+    def test_review_is_never_handed_off(self):
+        self.configure(extra="handoff_tokens = 100\nmax_handoffs = 2\n")
+        self.plan_issues(body("good", 2))
+        self.run_worker()
+        self.foreman("merge", 1, 2)
+
+        self.foreman("review", 1, "--agent", "claude-opus-high")
+        output = self.foreman("wait", 1, "--timeout", 40)
+
+        self.assertIn("review1 done", output)
+        result = [json.loads(p.read_text()) for p in (self.root / ".cache/foreman/runs").rglob("review1-*.result.json")][0]
+        self.assertEqual(result["outcome"], "done")
+        self.assertEqual(result.get("handoffs", 0), 0)
+
+    def test_hands_off_when_a_task_is_left_undone(self):
+        issue = (f"## Goal\ntasksmiss\n\n## Tasks\n1. Make task one\n2. Make task two\n\n"
+                 f"## Files\n- file2.txt (new)\n- task1.txt (new)\n\n## Test\n`test -f file2.txt`\n\n"
+                 f"## Blocked by\nNone\n\n## Worker\n- tier: M\n- sensitive: no (code only)\n"
+                 f"- complex: no (routine file change)\n- agent: claude-sonnet-medium\n")
+        self.plan_issues(issue)
+
+        output = self.run_worker()
+
+        self.assertIn("#2 done", output)
+        result = [json.loads(p.read_text()) for p in (self.root / ".cache/foreman/runs").rglob("2-*.result.json")][0]
+        self.assertEqual(result["outcome"], "done")
+        self.assertEqual(result["handoffs"], 1)
+        worktree = self.repo / ".worktrees/issue-2"
+        self.assertTrue((worktree / "task1.txt").exists())
+        self.assertTrue((worktree / "file2.txt").exists())
+        prompt = (worktree / "handoff_prompt.txt").read_text()
+        self.assertIn("carrying on earlier work", prompt)
+        self.assertIn("task 2", prompt)
+        self.assertIn("Make task two", prompt)
+
+    def test_task_handoff_exhaustion_blocks_merge(self):
+        issue = (f"## Goal\ntaskstuck\n\n## Tasks\n1. Make task one\n2. Make task two\n\n"
+                 f"## Files\n- file2.txt (new)\n- task1.txt (new)\n\n## Test\n`test -f file2.txt`\n\n"
+                 f"## Blocked by\nNone\n\n## Worker\n- tier: M\n- sensitive: no (code only)\n"
+                 f"- complex: no (routine file change)\n- agent: claude-sonnet-medium\n")
+        self.configure(extra="max_handoffs = 1\n")
+        self.plan_issues(issue)
+
+        output = self.run_worker()
+
+        self.assertIn("#2 handoffs", output)
+        result = [json.loads(p.read_text()) for p in (self.root / ".cache/foreman/runs").rglob("2-*.result.json")][0]
+        self.assertEqual(result["outcome"], "handoffs")
+        self.assertEqual(result["handoffs"], 1)
+        self.assertIn("ran out of handoffs", self.foreman("check", 1, 2, code=6))
+        self.assertIn("ran out of handoffs", self.foreman("merge", 1, 2, code=6))
+
+
 class UnitTest(unittest.TestCase):
     def test_commits_keep_the_users_name_when_opencode_gets_an_empty_home(self):
         import agents
@@ -994,6 +1132,62 @@ class UnitTest(unittest.TestCase):
         self.assertIsNone(agents.limit_in(progress, ""))
         progress.feed({"type": "session.error", "data": {"errorCode": "quota_exceeded", "message": "over"}})
         self.assertIn("quota_exceeded", agents.limit_in(progress, ""))
+
+    def test_claude_context_is_latest_step_without_subagents(self):
+        import agents
+        progress = agents.Progress("claude")
+        self.assertEqual(progress.context, 0)
+        progress.feed({"type": "assistant", "message": {"id": "a1", "usage": {
+            "input_tokens": 10, "cache_creation_input_tokens": 20, "cache_read_input_tokens": 30, "output_tokens": 40},
+            "content": []}})
+        self.assertEqual(progress.context, 60)
+        self.assertEqual(progress.tokens, 100)
+        progress.feed({"type": "assistant", "parent_tool_use_id": "toolu_1", "message": {"id": "a2", "usage": {
+            "input_tokens": 1, "cache_creation_input_tokens": 2, "cache_read_input_tokens": 3, "output_tokens": 4},
+            "content": []}})
+        self.assertEqual(progress.context, 60)
+        progress.feed({"type": "assistant", "message": {"id": "a3", "usage": {
+            "input_tokens": 5, "cache_creation_input_tokens": 6, "cache_read_input_tokens": 7, "output_tokens": 8},
+            "content": []}})
+        self.assertEqual(progress.context, 18)
+        self.assertEqual(progress.tokens, 136)
+
+    def test_opencode_context_is_latest_step_finish(self):
+        import agents
+        progress = agents.Progress("opencode")
+        self.assertEqual(progress.context, 0)
+        progress.feed({"type": "step_finish", "part": {"id": "s1", "tokens": {
+            "input": 10, "output": 40, "cache": {"read": 20, "write": 30}}}})
+        self.assertEqual(progress.context, 60)
+        self.assertEqual(progress.tokens, 100)
+        progress.feed({"type": "step_finish", "part": {"id": "s2", "tokens": {
+            "input": 1, "output": 2, "cache": {"read": 3, "write": 4}}}})
+        self.assertEqual(progress.context, 8)
+        self.assertEqual(progress.tokens, 110)
+
+    def test_copilot_context_is_latest_input_tokens(self):
+        import agents
+        progress = agents.Progress("copilot")
+        self.assertEqual(progress.context, 0)
+        progress.feed({"type": "assistant.usage", "id": "u1", "data": {"inputTokens": 500, "outputTokens": 50}})
+        self.assertEqual(progress.context, 500)
+        self.assertEqual(progress.tokens, 550)
+        progress.feed({"type": "assistant.usage", "id": "u2", "data": {"inputTokens": 120, "outputTokens": 10}})
+        self.assertEqual(progress.context, 120)
+        self.assertEqual(progress.tokens, 680)
+
+    def test_handoff_limits_have_defaults_and_can_be_overridden(self):
+        import common
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            own = root / "workers.toml"
+            own.write_text("[limits]\nhandoff_tokens = 9000\nmax_handoffs = 7\n")
+            with unittest.mock.patch.object(common, "user_config_path", return_value=root / "none.toml"):
+                cfg = common.config(root)
+        self.assertEqual(common.LIMITS["handoff_tokens"], 150000)
+        self.assertEqual(common.LIMITS["max_handoffs"], 3)
+        self.assertEqual(cfg["limits"]["handoff_tokens"], 9000)
+        self.assertEqual(cfg["limits"]["max_handoffs"], 7)
 
 
 if __name__ == "__main__":

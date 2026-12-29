@@ -11,7 +11,8 @@ HERE = Path(__file__).resolve().parent
 TIERS = ("S", "M", "L")
 # Minutes a worker may run per tier, unless workers.toml says otherwise.
 LIMITS = {"max_parallel": 3, "max_paid": 1, "max_attempts": 2, "silence_min": 3, "test_timeout_min": 5,
-          "max_min_S": 15, "max_min_M": 30, "max_min_L": 60, "max_min_review": 30}
+          "max_min_S": 15, "max_min_M": 30, "max_min_L": 60, "max_min_review": 30,
+          "handoff_tokens": 150000, "max_handoffs": 3}
 
 
 class Fail(Exception):
@@ -122,6 +123,14 @@ def numbers_in(text):
     return [int(n) for n in re.findall(r"#(\d+)", text or "")]
 
 
+def tasks_in(text):
+    found = []
+    for line in (text or "").split("\n"):
+        if item := re.match(r"\s*(\d+)[.)]\s+(.+?)\s*$", line):
+            found.append({"n": int(item[1]), "text": item[2].strip()})
+    return found
+
+
 def parse_issue(data):
     """The fields foreman needs from an issue, and which of them are missing."""
     parts = sections(data.get("body"))
@@ -145,6 +154,7 @@ def parse_issue(data):
         "test": command_in(parts.get("test", "")),
         "blocked_by": numbers_in(parts.get("blocked by", "")),
         "full_test": command_in(parts.get("full tests", "")),
+        "tasks": tasks_in(parts.get("tasks", "")),
     }
     issue["missing"] = [name for name, absent in (
         ("tier", issue["tier"] not in TIERS), ("sensitive", issue["sensitive"] is None),

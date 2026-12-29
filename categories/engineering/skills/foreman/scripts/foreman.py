@@ -135,28 +135,30 @@ def shell_test(command, cwd, minutes):
 
 
 def table(parent):
-    """One line per worker run: issue, tier, model, stage, time, last action, tokens."""
+    """One line per worker run: issue, tier, model, stage, time, ho, tokens, last action."""
     merged = merged_numbers(parent)
     latest = {job["issue"]: job for job in jobs.jobs(parent)}
-    rows = [("issue", "tier", "model", "stage", "time", "tokens", "last action")]
+    rows = [("issue", "tier", "model", "stage", "time", "ho", "tokens", "last action")]
     for issue, job in latest.items():
         result = job["result"]
         if result:
             stage = "merged" if issue in merged else result["outcome"]
-            seconds, last, tokens = result["seconds"], result["last"], result.get("tokens")
+            seconds, last, tokens = result.get("seconds", 0), result.get("last", ""), result.get("tokens")
+            handoffs = result.get("handoffs", 0)
         else:
             progress = jobs.live_progress(job)
             stage = "running" if jobs.alive(job.get("pid")) else "lost"
-            seconds, last, tokens = time.time() - job["started"], progress.last, progress.tokens
+            seconds = job.get("seconds_offset", 0) + time.time() - job.get("worker_started_wall", job["started"])
+            last, tokens, handoffs = progress.last, progress.tokens, job.get("handoffs", 0)
         model = (result or {}).get("model") or job["model"]
         rows.append((f"#{issue}" if isinstance(issue, int) else issue, job.get("tier", "-"), model.split("/")[-1][:28],
-                     stage, f"{int(seconds) // 60}m{int(seconds) % 60:02d}", f"{tokens / 1000:.0f}k" if tokens else "?",
-                     last))
-    widths = [max(len(str(row[i])) for row in rows) for i in range(6)]
-    return "\n".join("  ".join([*(str(row[i]).ljust(widths[i]) for i in range(6)), str(row[6])]) for row in rows)
+                     stage, f"{int(seconds) // 60}m{int(seconds) % 60:02d}", str(handoffs),
+                     f"{tokens / 1000:.0f}k" if tokens else "?", last))
+    widths = [max(len(str(row[i])) for row in rows) for i in range(7)]
+    return "\n".join("  ".join([*(str(row[i]).ljust(widths[i]) for i in range(7)), str(row[7])]) for row in rows)
 
 
-def launch(cfg, parent, issue, agent, prompt, cwd, tests, tier, read_only=False):
+def launch(cfg, parent, issue, agent, prompt, cwd, tests, tier, read_only=False, tasks=()):
     model = model_of(cfg, agent)
     if agents.model_gone(model):
         raise Fail(f"{agent} uses {model['model']}, which is no longer offered", 2)
@@ -173,6 +175,9 @@ def launch(cfg, parent, issue, agent, prompt, cwd, tests, tier, read_only=False)
     return jobs.start(parent, issue, {
         "agent": agent, "provider": model["provider"], "model": model["model"], "tier": tier,
         "paid": model.get("cost") == "paid", "cwd": str(cwd), "command": command, "env": env,
+        "prompt": prompt, "effort": model.get("effort"), "tests": tests, "read_only": read_only,
+        "tasks": list(tasks),
+        "handoff_tokens": limits["handoff_tokens"], "max_handoffs": limits["max_handoffs"],
         "max_s": 60 * limits[f"max_min_{tier}"], "silence_s": 60 * limits["silence_min"],
         "command_s": 60 * limits["test_timeout_min"],
         # OpenCode reports a command only when it ends, so its silence must outlast a test run.
@@ -416,7 +421,7 @@ def cmd_dispatch(args):
     rules = (HERE.parent / "references" / "worker-rules.md").read_text()
     prompt = PROMPT.format(rules=rules, number=args.issue, title=issue["title"], body=issue["body"])
     try:
-        launch(cfg, parent, args.issue, agent, prompt, path, [issue["test"]], issue["tier"])
+        launch(cfg, parent, args.issue, agent, prompt, path, [issue["test"]], issue["tier"], tasks=issue["tasks"])
     except Fail:
         drop_worktree(path, branch)
         raise
@@ -470,6 +475,8 @@ def check(cfg, parent, number):
         return [f"#{number} has no worktree or worker run"]
     if not job["result"]:
         return ["the worker is still running"]
+    if job["result"].get("outcome") == "handoffs":
+        return [f"#{number} ran out of handoffs"]
     base = git("merge-base", branch_of(parent), "HEAD", cwd=path)
     problems = []
     if git("status", "--porcelain", cwd=path):

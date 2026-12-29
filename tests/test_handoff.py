@@ -11,6 +11,7 @@ AI = Path(__file__).resolve().parent.parent / "categories/ai"
 HANDOFF = AI / "skills/wrap/scripts/handoff.py"
 LATEST = AI / "skills/resume/scripts/latest.py"
 HOOK = AI / "hooks/suggest_wrap.py"
+FOREMAN = Path(__file__).resolve().parent.parent / "categories/engineering/skills/foreman/scripts/foreman.py"
 
 
 def reply(number, context, output=100, **extra):
@@ -300,6 +301,88 @@ class PruneHandoffTest(HandoffTest):
         self.assertTrue(old.exists())
         self.assertNotEqual(result.stderr.strip(), "")
         self.assertNotIn("Traceback", result.stderr)
+
+
+class ForemanHandoffTest(HandoffTest):
+    def supervise(self, fake_claude, **job):
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir(exist_ok=True)
+        claude = bin_dir / "claude"
+        claude.write_text(fake_claude)
+        claude.chmod(0o755)
+        base = self.root / "run"
+        data = {
+            "provider": "claude", "model": "fake-model", "prompt": "original prompt", "cwd": str(self.repo),
+            "tests": [], "read_only": False, "issue": 2, "parent": 1,
+            "max_s": 60, "silence_s": 60, "command_s": 60, "handoff_tokens": 0, "max_handoffs": 2,
+            "log": f"{base}.log", "errors": f"{base}.err", "result_file": f"{base}.result.json",
+            **job,
+        }
+        path = self.root / "run.job.json"
+        path.write_text(json.dumps(data))
+        self.run_script(FOREMAN, "_supervise", str(path), FOREMAN_POLL="0.1",
+                        PATH=f"{bin_dir}{os.pathsep}{self.env['PATH']}")
+        return json.loads(Path(data["result_file"]).read_text())
+
+    def test_the_next_worker_does_not_re_read_the_previous_workers_last_lines(self):
+        self.init()
+        result = self.supervise('''#!/usr/bin/env python3
+import json, signal, sys, time
+prompt = sys.argv[sys.argv.index("-p") + 1]
+def say(event):
+    print(json.dumps(event), flush=True)
+say({"type": "system", "subtype": "init", "model": "fake-model"})
+if "carrying on earlier work" in prompt:
+    say({"type": "assistant", "message": {"id": "m3", "usage": {"input_tokens": 10, "output_tokens": 1},
+         "content": [{"type": "text", "text": "finished"}]}})
+    say({"type": "result", "result": "finished"})
+    sys.exit(0)
+def stop(*_):
+    say({"type": "assistant", "message": {"id": "m2", "usage": {"input_tokens": 5, "output_tokens": 1},
+         "content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "sleep 99"}}]}})
+    sys.exit(0)
+signal.signal(signal.SIGTERM, stop)
+say({"type": "assistant", "message": {"id": "m1", "usage": {"input_tokens": 500, "output_tokens": 1},
+     "content": [{"type": "text", "text": "halfway"}]}})
+time.sleep(30)
+''', handoff_tokens=100)
+
+        self.assertEqual(result["outcome"], "done")
+        self.assertEqual(result["handoffs"], 1)
+        self.assertEqual(result["tokens"], 501 + 6 + 11)
+
+    def test_the_handoff_lists_only_commits_made_on_the_issue_branch(self):
+        self.init()
+        self.git("commit", "--allow-empty", "-m", "ancient history")
+        self.git("branch", "feat/1-make-files")
+        self.git("checkout", "feat/1-make-files")
+        self.git("commit", "--allow-empty", "-m", "feature branch work")
+        self.git("checkout", "-b", "issue/1-2")
+        result = self.supervise('''#!/usr/bin/env python3
+import json, subprocess, sys
+prompt = sys.argv[sys.argv.index("-p") + 1]
+def say(event):
+    print(json.dumps(event), flush=True)
+if "carrying on earlier work" in prompt:
+    open("handoff_prompt.txt", "w").write(prompt)
+    say({"type": "assistant", "message": {"id": "m2", "usage": {"input_tokens": 10, "output_tokens": 1},
+         "content": [{"type": "text", "text": "task 1: done\\ntask 2: done"}]}})
+    say({"type": "result", "result": "task 1: done\\ntask 2: done"})
+    sys.exit(0)
+open("work.txt", "w").write("done")
+subprocess.run(["git", "add", "work.txt"], check=True)
+subprocess.run(["git", "commit", "-qm", "worker commit"], check=True)
+say({"type": "assistant", "message": {"id": "m1", "usage": {"input_tokens": 10, "output_tokens": 1},
+     "content": [{"type": "text", "text": "task 1: done"}]}})
+say({"type": "result", "result": "task 1: done"})
+''', tasks=[{"n": 1, "text": "one"}, {"n": 2, "text": "two"}])
+
+        self.assertEqual(result["outcome"], "done")
+        prompt = (self.repo / "handoff_prompt.txt").read_text()
+        self.assertIn("worker commit", prompt)
+        self.assertIn("task 2", prompt)
+        self.assertNotIn("feature branch work", prompt)
+        self.assertNotIn("ancient history", prompt)
 
 
 if __name__ == "__main__":
