@@ -117,6 +117,15 @@ def task_status(text, tasks):
     return [task for task in tasks if task["n"] not in done]
 
 
+def result_tasks_left(result, tasks):
+    """The tasks a finished run never reported done."""
+    if "tasks_left" in result:
+        return result["tasks_left"]
+    final = result.get("final")
+    text = Path(final).read_text() if final and Path(final).is_file() else ""
+    return task_status(text, tasks)
+
+
 def handoff_prompt(original, cwd, progress, tasks_left=(), parent=None):
     commits = ""
     if parent is not None:
@@ -149,6 +158,8 @@ def supervise(job_path):
     can_handoff = handoff_tokens > 0 and isinstance(job.get("issue"), int)
     offset = 0
     stopping = []
+    reports = []
+    tasks_left = task_status("", job.get("tasks") or [])
     signal.signal(signal.SIGTERM, lambda *_: stopping.append(True))
     with open(job["log"], "a") as log, open(job["errors"], "a") as errors:
         while True:
@@ -162,7 +173,7 @@ def supervise(job_path):
             except OSError as error:
                 write_json(job["result_file"], {"outcome": "failed", "detail": str(error),
                                                 "seconds": total_seconds, "tokens": total_tokens or None,
-                                                "last": "", "handoffs": handoffs})
+                                                "last": "", "handoffs": handoffs, "tasks_left": tasks_left})
                 return
             started = heard = time.monotonic()
             size, verdict, detail = 0, None, ""
@@ -188,9 +199,10 @@ def supervise(job_path):
                     break
             kill_leftovers(worker)
             offset = read_new(job["log"], offset, progress)
+            reports.append(progress.text or "")
             total_tokens += progress.tokens or 0
             total_seconds += int(time.monotonic() - started)
-            tasks_left = []
+            tasks_left = task_status("\n".join(reports), job.get("tasks") or [])
             if not verdict:
                 stderr = Path(job["errors"]).read_text(errors="replace")
                 failed = worker.returncode or progress.error
@@ -199,10 +211,8 @@ def supervise(job_path):
                     detail = progress.error or stderr.strip()[-200:] or f"exit {worker.returncode}"
                     if limit := agents.limit_in(progress, stderr):
                         verdict, detail = "limit", limit
-                else:
-                    tasks_left = task_status(progress.text, job.get("tasks") or [])
-                    if tasks_left:
-                        verdict, detail = "handoff", ""
+                elif tasks_left:
+                    verdict, detail = "handoff", ""
             if verdict == "handoff":
                 if handoffs >= max_handoffs:
                     verdict, detail = "handoffs", f"needed more than {max_handoffs} handoffs"
@@ -217,14 +227,15 @@ def supervise(job_path):
                     write_json(job_path, job)
                     continue
             break
+    text = "\n".join(reports)
     text_file = None
-    if progress.text:
+    if text:
         text_file = job["result_file"].replace(".result.json", ".final.md")
-        Path(text_file).write_text(progress.text)
+        Path(text_file).write_text(text)
     write_json(job["result_file"], {
         "outcome": verdict, "detail": " ".join(detail.split())[:200], "tokens": total_tokens or None,
         "model": progress.model, "seconds": total_seconds, "last": progress.last,
-        "final": text_file, "handoffs": handoffs})
+        "final": text_file, "handoffs": handoffs, "tasks_left": tasks_left})
 
 
 def kill_leftovers(worker):
