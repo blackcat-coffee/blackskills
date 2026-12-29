@@ -28,6 +28,8 @@ max_parallel = 3
 | `limits.test_timeout_min` | Longest test run | 5 |
 | `limits.max_min_S`, `_M`, `_L` | Longest worker run, in minutes | 15, 30, 60 |
 | `limits.max_min_review` | Longest review | 30 |
+| `limits.handoff_tokens` | Context size that hands the work to a fresh worker | 150000 |
+| `limits.max_handoffs` | Hand-offs before the job fails | 3 |
 | `models.<name>.enabled`, `.fit` | Turn a model off, or rate it per tier | the catalog's |
 | `escalation` | Order of stronger models after failures | the catalog's |
 
@@ -63,6 +65,10 @@ In Herdr, `--pane` opens one live pane for this repository and tab and adds the 
 Run state and worker logs are in `~/.cache/foreman/`. In your repository it adds `.worktrees/` and `.foreman-test.sh` to `.git/info/exclude`.
 
 Token counts include what a worker re-reads on every turn, so they are far higher than the text it wrote.
+
+## Handoffs
+
+A worker can run out of room before it finishes. When its context passes `handoff_tokens`, or when it ends but a task in `## Tasks` is still not done, `foreman` starts a fresh worker in the same worktree to carry on. This can happen at most `max_handoffs` times for one job; if it needs one more, the job ends with the outcome `handoffs`. Review and conflict workers are never handed off.
 
 ## Coming from the old foreman
 

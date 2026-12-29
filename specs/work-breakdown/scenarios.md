@@ -23,3 +23,9 @@
 **Start:** as 3, with a request that matches no item.
 **Request:** as 1.
 **Afterwards:** one line says it is not on the roadmap and suggests `next-up`; the roadmap issue is unchanged. With no roadmap issue, nothing is said about one.
+
+## 5. Tasks in each sub-issue
+
+**Start:** as 1.
+**Request:** as 1.
+**Afterwards:** each sub-issue carries a numbered `## Tasks` list, each task something a worker can finish and commit; the plan table and the created issues show them, and `foreman.py plan` shows nothing missing.
