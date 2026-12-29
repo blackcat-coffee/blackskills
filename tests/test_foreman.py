@@ -126,6 +126,24 @@ if act == "taskstuck":
          "content": [{"type": "text", "text": "task 1: done"}]}})
     say({"type": "result", "result": "task 1: done"})
     sys.exit(0)
+if act in ("tasksgood", "tasksleft", "tasksfail", "taskslimit"):
+    name = f"file{number[1]}.txt"
+    open(name, "w").write("done")
+    subprocess.run(["git", "add", name], check=True)
+    subprocess.run(["git", "commit", "-qm", "work"], check=True)
+    report = "task 1: done\\ntask 2: done" if act == "tasksgood" else "task 1: done"
+    say({"type": "assistant", "message": {"id": "m1", "usage": {"input_tokens": 10, "output_tokens": 10},
+         "content": [{"type": "text", "text": report}]}})
+    if act == "tasksgood":
+        say({"type": "result", "result": "task 1: done\\ntask 2: done"})
+        sys.exit(0)
+    if act == "tasksfail":
+        say({"type": "result", "is_error": True, "result": "could not finish"})
+        sys.exit(1)
+    if act == "taskslimit":
+        say({"type": "result", "is_error": True, "result": "You've hit your usage limit"})
+        sys.exit(1)
+    time.sleep(60)
 if act == "silent":
     time.sleep(60)
 if act == "command":
@@ -231,6 +249,15 @@ def body(act, number, blocked="None", agent="claude-sonnet-medium", sensitive="n
             f"- complex: {complexity}\n- agent: {agent}\n")
 
 
+def task_body(act, tasks=("Make task one", "Make task two"), files=("file2.txt", "task1.txt")):
+    task_lines = "\n".join(f"{n}. {text}" for n, text in enumerate(tasks, 1))
+    file_lines = "\n".join(f"- {f} (new)" for f in files)
+    return (f"## Goal\n{act}\n\n## Tasks\n{task_lines}\n\n## Files\n{file_lines}\n\n"
+            f"## Test\n`test -f file2.txt`\n\n## Blocked by\nNone\n\n## Worker\n- tier: M\n"
+            f"- sensitive: no (code only)\n- complex: no (routine file change)\n"
+            f"- agent: claude-sonnet-medium\n")
+
+
 class ForemanTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -259,10 +286,11 @@ class ForemanTest(unittest.TestCase):
         self.git("commit", "-qm", "start", "--allow-empty")
         self.configure()
 
-    def configure(self, extra="", providers=("claude",)):
+    def configure(self, extra="", providers=("claude",), limits=None):
         path = self.root / ".config/foreman/workers.toml"
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("[limits]\nmax_paid = 3\nsilence_min = 0.02\ntest_timeout_min = 0.2\n"
+        values = {"max_paid": 3, "silence_min": 0.02, "test_timeout_min": 0.2, **(limits or {})}
+        path.write_text("[limits]\n" + "".join(f"{k} = {v}\n" for k, v in values.items())
                         + extra
                         + "".join(f"[providers.{provider}]\n" for provider in providers))
 
@@ -1117,6 +1145,66 @@ class HandoffTest(ForemanTest):
         self.assertIn("ran out of handoffs", self.foreman("merge", 1, 2, code=6))
 
 
+class TaskCheckTest(ForemanTest):
+    def assert_refuses_for_tasks_left(self, outcome, act="tasksleft", limits=None,
+                                      left=("task 2: Make task two",), reported=("task 1: Make task one",)):
+        self.configure(limits=limits)
+        self.plan_issues(task_body(act))
+        self.foreman("start", 1)
+        self.foreman("dispatch", 1, 2)
+        if outcome == "stopped":
+            deadline = time.monotonic() + 20
+            while not (self.repo / ".worktrees/issue-2/file2.txt").exists() and time.monotonic() < deadline:
+                time.sleep(0.05)
+            self.foreman("stop", 1, 2)
+        output = self.foreman("wait", 1, "--timeout", 40)
+
+        self.assertIn(f"#2 {outcome}", output)
+        check = self.foreman("check", 1, 2, code=6)
+        for item in left:
+            self.assertIn(item, check)
+        for item in reported:
+            self.assertNotIn(item, check)
+        self.assertNotIn("test failed", check)
+        self.assertIn("task 2: Make task two", self.foreman("merge", 1, 2, code=6))
+
+    def test_stalled_worker_with_tasks_left_cannot_be_merged(self):
+        self.assert_refuses_for_tasks_left("stalled")
+
+    def test_overtime_worker_with_tasks_left_cannot_be_merged(self):
+        self.assert_refuses_for_tasks_left("overtime", limits={"silence_min": 10, "max_min_M": 0.02})
+
+    def test_stopped_worker_with_tasks_left_cannot_be_merged(self):
+        self.assert_refuses_for_tasks_left("stopped", limits={"silence_min": 10})
+
+    def test_failed_worker_with_tasks_left_cannot_be_merged(self):
+        self.assert_refuses_for_tasks_left("failed", act="tasksfail",
+                                           left=("task 1: Make task one", "task 2: Make task two"), reported=())
+
+    def test_limited_worker_with_tasks_left_cannot_be_merged(self):
+        self.assert_refuses_for_tasks_left("limit", act="taskslimit",
+                                           left=("task 1: Make task one", "task 2: Make task two"), reported=())
+
+    def test_completed_tasks_can_be_merged(self):
+        self.plan_issues(task_body("tasksgood"))
+        self.run_worker()
+
+        self.foreman("merge", 1, 2)
+
+    def test_outcomes_without_tasks_still_merge_when_commits_pass(self):
+        self.plan_issues(body("tasksleft", 2), body("tasksfail", 3))
+        self.foreman("start", 1)
+        self.foreman("dispatch", 1, 2)
+        self.assertIn("#2 stalled", self.foreman("wait", 1, "--timeout", 40))
+        self.foreman("dispatch", 1, 3)
+        self.assertIn("#3 failed", self.foreman("wait", 1, "--timeout", 40))
+
+        self.foreman("check", 1, 2)
+        self.foreman("merge", 1, 2)
+        self.foreman("check", 1, 3)
+        self.foreman("merge", 1, 3)
+
+
 class UnitTest(unittest.TestCase):
     def test_commits_keep_the_users_name_when_opencode_gets_an_empty_home(self):
         import agents
@@ -1210,6 +1298,16 @@ class UnitTest(unittest.TestCase):
         self.assertEqual(common.LIMITS["max_handoffs"], 3)
         self.assertEqual(cfg["limits"]["handoff_tokens"], 9000)
         self.assertEqual(cfg["limits"]["max_handoffs"], 7)
+
+    def test_result_tasks_left_falls_back_to_the_final_report(self):
+        import jobs
+        tasks = [{"n": 1, "text": "first"}, {"n": 2, "text": "second"}]
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "final.md"
+            report.write_text("task 1: done\n")
+            self.assertEqual(jobs.result_tasks_left({"final": str(report)}, tasks), [tasks[1]])
+            self.assertEqual(jobs.result_tasks_left({}, tasks), tasks)
+            self.assertEqual(jobs.result_tasks_left({"tasks_left": []}, tasks), [])
 
 
 if __name__ == "__main__":

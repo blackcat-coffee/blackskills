@@ -475,10 +475,14 @@ def check(cfg, parent, number):
         return [f"#{number} has no worktree or worker run"]
     if not job["result"]:
         return ["the worker is still running"]
-    if job["result"].get("outcome") == "handoffs":
-        return [f"#{number} ran out of handoffs"]
+    result = job["result"]
+    tasks_left = jobs.result_tasks_left(result, issue["tasks"])
+    task_problem = ([f"#{number} has tasks left undone: "
+                     + ", ".join(f"task {t['n']}: {t['text']}" for t in tasks_left)] if tasks_left else [])
+    if result.get("outcome") == "handoffs":
+        return [f"#{number} ran out of handoffs", *task_problem]
     base = git("merge-base", branch_of(parent), "HEAD", cwd=path)
-    problems = []
+    problems = list(task_problem)
     if git("status", "--porcelain", cwd=path):
         problems.append("uncommitted changes in the worktree")
     changed = git("diff", "--name-only", base, "HEAD", cwd=path).split("\n")
