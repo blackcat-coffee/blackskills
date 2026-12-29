@@ -564,26 +564,14 @@ def cmd_stop(args):
 
 def cmd_status(args):
     if args.pane:
-        return open_pane(args.parent)
+        import pane
+        return pane.open_pane(args.parent)
     while True:
         text = table(args.parent)
         if not args.watch:
             return print(text)
         print(f"\033[2J\033[H#{args.parent}  {time.strftime('%H:%M:%S')}  (Ctrl-C to close)\n\n{text}", flush=True)
         time.sleep(2)
-
-
-def open_pane(parent):
-    """A Herdr pane beside this one that shows the live table."""
-    if not os.environ.get("HERDR_ENV"):
-        raise Fail("not inside Herdr: run `status --watch` in any terminal", 2)
-    args = ["herdr", "pane", "split", "--current", "--direction", "down", "--no-focus"]
-    reply = json.loads(run(args).stdout)
-    pane = reply["result"]["pane"]["pane_id"]
-    command = shlex.join([sys.executable, str(HERE / "foreman.py"), "status", str(parent), "--watch"])
-    run(["herdr", "pane", "send-text", pane, f"cd {shlex.quote(str(repo_root()))} && {command}"])
-    run(["herdr", "pane", "send-keys", pane, "Enter"])
-    print(f"live table in pane {pane}")
 
 
 def cmd_update(args):
@@ -775,6 +763,10 @@ def parser():
 def main(argv):
     if argv[:1] == ["_supervise"]:
         jobs.supervise(argv[1])
+        return 0
+    if argv[:1] == ["_pane"]:
+        import pane
+        pane.watch(argv[1], table)
         return 0
     args = parser().parse_args(argv)
     try:
