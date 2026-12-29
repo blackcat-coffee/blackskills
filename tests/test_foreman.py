@@ -99,6 +99,29 @@ say({"type": "step_finish", "part": {"id": "m1", "tokens": {"input": 900, "outpu
 say({"type": "text", "part": {"text": "Blocking: none"}})
 '''
 
+FAKE_HERDR = '''#!/usr/bin/env python3
+import json, os, sys
+log = os.environ["FAKE_HERDR_LOG"]
+state = os.environ["FAKE_HERDR_STATE"]
+args = sys.argv[1:]
+with open(log, "a") as f:
+    f.write(json.dumps(args) + "\\n")
+s = json.loads(open(state).read()) if os.path.exists(state) else {"next": 1, "dead": []}
+if args[:2] == ["pane", "split"]:
+    pane = f"pane-{s.get('next', 1)}"
+    s["next"] = s.get("next", 1) + 1
+    open(state, "w").write(json.dumps(s))
+    print(json.dumps({"result": {"pane": {"pane_id": pane}}}))
+elif args[:2] == ["pane", "get"]:
+    if args[2] in s.get("dead", []):
+        sys.exit(1)
+    print(json.dumps({"pane_id": args[2]}))
+elif args[:2] in (["pane", "send-text"], ["pane", "send-keys"]):
+    sys.exit(0)
+else:
+    sys.exit(1)
+'''
+
 
 def opencode_catalog():
     catalog = tomllib.loads((SCRIPTS / "models.toml").read_text())
@@ -121,15 +144,20 @@ class ForemanTest(unittest.TestCase):
         self.repo.mkdir()
         bin_dir = self.root / "bin"
         bin_dir.mkdir()
-        for name, source in (("gh", FAKE_GH), ("claude", FAKE_CLAUDE), ("opencode", FAKE_OPENCODE)):
+        for name, source in (("gh", FAKE_GH), ("claude", FAKE_CLAUDE), ("opencode", FAKE_OPENCODE), ("herdr", FAKE_HERDR)):
             (bin_dir / name).write_text(source)
             (bin_dir / name).chmod(0o755)
         self.issues = self.root / "issues.json"
+        self.herdr_log = self.root / "herdr.log"
+        self.herdr_state = self.root / "herdr.json"
+        self.herdr_log.write_text("")
+        self.herdr_state.write_text(json.dumps({"next": 1, "dead": []}))
         self.env = {k: v for k, v in os.environ.items()
                     if not k.startswith(("GIT_", "FOREMAN_", "XDG_", "HERDR"))}
         self.env.update(
             HOME=str(self.root), PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}", FAKE_ISSUES=str(self.issues),
             GH_BIN=str(bin_dir / "gh"), FOREMAN_POLL="0.1", FAKE_OPENCODE=opencode_catalog(),
+            FAKE_HERDR_LOG=str(self.herdr_log), FAKE_HERDR_STATE=str(self.herdr_state),
             GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@e", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@e")
         self.git("init", "-qb", "main")
         self.git("commit", "-qm", "start", "--allow-empty")
@@ -483,6 +511,109 @@ class QueueTest(ForemanTest):
         self.assertIn("1. https://pr/2", lines[0])
         self.assertIn("#1 waits for it", lines[0])
         self.assertIn("no open PR: #3", lines)
+
+
+class PaneTest(ForemanTest):
+    def herdr_calls(self):
+        return [json.loads(line) for line in self.herdr_log.read_text().splitlines() if line]
+
+    def set_pane_dead(self, pane_id):
+        state = json.loads(self.herdr_state.read_text())
+        state.setdefault("dead", []).append(pane_id)
+        self.herdr_state.write_text(json.dumps(state))
+
+    def foreman_herdr(self, *args, code=0, tab="tab1"):
+        env = dict(self.env)
+        env["HERDR_ENV"] = "1"
+        env["HERDR_TAB_ID"] = tab
+        result = subprocess.run([sys.executable, str(SCRIPTS / "foreman.py"), *map(str, args)], cwd=self.repo,
+                                env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        return result.stdout + result.stderr
+
+    def pane_state_path(self, tab="tab1"):
+        from jobs import hash_path
+        name = f"{self.repo.name}-{hash_path(self.repo)}"
+        return self.root / ".cache/foreman/panes" / name / f"{tab}.json"
+
+    def pane_state(self, tab="tab1"):
+        return json.loads(self.pane_state_path(tab).read_text())
+
+    def test_opens_one_pane_and_adds_parents_to_it(self):
+        self.plan_issues(body("good", 2))
+        out = self.foreman_herdr("status", 1, "--pane")
+        self.assertIn("live table in pane pane-1", out)
+        calls = self.herdr_calls()
+        self.assertEqual([c[:2] for c in calls].count(["pane", "split"]), 1)
+        self.assertTrue(any(c[:2] == ["pane", "send-text"] and c[2] == "pane-1" for c in calls))
+        self.assertTrue(any(c[:2] == ["pane", "send-keys"] and c[2] == "pane-1" for c in calls))
+
+        out = self.foreman_herdr("status", 2, "--pane")
+        self.assertIn("live table in pane pane-1", out)
+        calls = self.herdr_calls()
+        self.assertEqual([c[:2] for c in calls].count(["pane", "split"]), 1)
+        self.assertEqual(self.pane_state()["parents"], [1, 2])
+
+        out = self.foreman_herdr("status", 2, "--pane")
+        self.assertIn("live table in pane pane-1", out)
+        self.assertEqual(self.pane_state()["parents"], [1, 2])
+
+    def test_dead_pane_is_forgotten_and_replaced(self):
+        self.plan_issues(body("good", 2))
+        self.foreman_herdr("status", 1, "--pane")
+        self.set_pane_dead("pane-1")
+        out = self.foreman_herdr("status", 1, "--pane")
+        self.assertIn("live table in pane pane-2", out)
+        self.assertEqual([c[:2] for c in self.herdr_calls()].count(["pane", "split"]), 2)
+
+    def test_dead_view_process_opens_new_pane_without_touching_old(self):
+        self.plan_issues(body("good", 2))
+        self.foreman_herdr("status", 1, "--pane")
+        state = self.pane_state()
+        state["pid"] = 999999999
+        self.pane_state_path().write_text(json.dumps(state))
+        before = len(self.herdr_calls())
+        out = self.foreman_herdr("status", 1, "--pane")
+        self.assertIn("live table in pane pane-2", out)
+        new_calls = self.herdr_calls()[before:]
+        self.assertFalse(any(c[:2] == ["pane", "send-text"] and c[2] == "pane-1" for c in new_calls))
+        self.assertFalse(any(c[:2] == ["pane", "send-keys"] and c[2] == "pane-1" for c in new_calls))
+        self.assertFalse(any(c[:2] == ["pane", "close"] for c in new_calls))
+
+    def test_new_pane_without_pid_yet_counts_as_live(self):
+        self.plan_issues(body("good", 2))
+        path = self.pane_state_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"pane_id": "pane-1", "parents": [1], "opened_at": time.time()}))
+        state = json.loads(self.herdr_state.read_text())
+        state["next"] = 2
+        self.herdr_state.write_text(json.dumps(state))
+        out = self.foreman_herdr("status", 2, "--pane")
+        self.assertIn("live table in pane pane-1", out)
+        self.assertEqual([c[:2] for c in self.herdr_calls()].count(["pane", "split"]), 0)
+        self.assertEqual(self.pane_state()["parents"], [1, 2])
+
+    def test_watch_renders_all_parents_and_no_workers(self):
+        self.plan_issues(body("good", 2))
+        path = self.pane_state_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"pane_id": "pane-1", "parents": [1, 2], "opened_at": time.time()}))
+        env = dict(self.env)
+        proc = subprocess.Popen([sys.executable, str(SCRIPTS / "foreman.py"), "_pane", str(path)], cwd=self.repo,
+                                env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            time.sleep(1)
+            proc.terminate()
+            out, err = proc.communicate(timeout=10)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.communicate(timeout=5)
+        self.assertEqual(err, "")
+        self.assertIn("#1", out)
+        self.assertIn("#2", out)
+        self.assertIn("(no workers)", out)
 
 
 class UnitTest(unittest.TestCase):
