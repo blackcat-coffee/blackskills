@@ -97,43 +97,100 @@ def kill(process):
             continue
 
 
+def clear_index_lock(cwd):
+    git_dir = git("rev-parse", "--git-dir", cwd=cwd, check=False)
+    if not git_dir:
+        return
+    lock = Path(git_dir)
+    if not lock.is_absolute():
+        lock = Path(cwd) / lock
+    lock = lock / "index.lock"
+    try:
+        lock.unlink()
+    except OSError:
+        pass
+
+
+def handoff_prompt(original, cwd, progress):
+    commits = git("log", "--oneline", "-20", cwd=cwd, check=False)
+    status = git("status", "--short", cwd=cwd, check=False)
+    diff = git("diff", "--stat", cwd=cwd, check=False)
+    staged = git("diff", "--stat", "--cached", cwd=cwd, check=False)
+    parts = [original, "", "---", "You are carrying on earlier work in this worktree. Keep the worktree as it is.",
+             "", "Commits on this branch:", commits or "(none)", "", "Uncommitted changes (git status):",
+             status or "(clean)", "", "Diff stat:", diff or "(none)"]
+    if staged:
+        parts += ["", "Staged diff stat:", staged]
+    parts += ["", "The previous worker's last message:", progress.text or progress.last or "(none)"]
+    return "\n".join(parts)
+
+
 def supervise(job_path):
     job = read_json(job_path)
     provider = job["provider"]
-    progress = agents.Progress(provider)
+    total_tokens = 0
+    total_seconds = 0
+    handoffs = 0
+    max_handoffs = int(job.get("max_handoffs", 0))
+    handoff_tokens = int(job.get("handoff_tokens", 0))
+    prompt = job.get("prompt", "")
+    can_handoff = handoff_tokens > 0 and isinstance(job.get("issue"), int)
     offset = 0
     stopping = []
     signal.signal(signal.SIGTERM, lambda *_: stopping.append(True))
-    with open(job["log"], "w") as log, open(job["errors"], "w") as errors:
-        env = {**agents.worker_env(provider, job["cwd"]), **job["env"]}
-        try:
-            worker = subprocess.Popen(job["command"], cwd=job["cwd"], env=env, stdin=subprocess.DEVNULL,
-                                      stdout=log, stderr=errors, start_new_session=True)
-        except OSError as error:
-            write_json(job["result_file"], {"outcome": "failed", "detail": str(error), "seconds": 0, "last": ""})
-            return
-        started = heard = time.monotonic()
-        size, verdict, detail = 0, None, ""
-        while worker.poll() is None:
-            time.sleep(float(os.environ.get("FOREMAN_POLL", "1")))
-            now = time.monotonic()
-            grown = os.path.getsize(job["log"]) + os.path.getsize(job["errors"])
-            if grown != size:
-                size, heard = grown, now
-                offset = read_new(job["log"], offset, progress)
-            if stopping:
-                verdict, detail = "stopped", "stopped on request"
-            elif now - started > job["max_s"]:
-                verdict, detail = "overtime", f"ran longer than {job['max_s'] / 60:.0f} min"
-            elif not progress.running and now - heard > job["silence_s"]:
-                verdict, detail = "stalled", f"silent for {job['silence_s'] / 60:.0f} min"
-            elif progress.running and now - heard > job["silence_s"] + job["command_s"]:
-                verdict, detail = "stalled", "a command ran past the test time limit"
-            if verdict:
-                kill(worker)
-                break
-        kill_leftovers(worker)
-    read_new(job["log"], offset, progress)
+    with open(job["log"], "a") as log, open(job["errors"], "a") as errors:
+        while True:
+            progress = agents.Progress(provider)
+            command, cmd_env = agents.command(provider, job["model"], job.get("effort"), prompt,
+                                              job.get("tests", []), job.get("read_only", False))
+            env = {**agents.worker_env(provider, job["cwd"]), **cmd_env}
+            try:
+                worker = subprocess.Popen(command, cwd=job["cwd"], env=env, stdin=subprocess.DEVNULL,
+                                          stdout=log, stderr=errors, start_new_session=True)
+            except OSError as error:
+                write_json(job["result_file"], {"outcome": "failed", "detail": str(error),
+                                                "seconds": total_seconds, "tokens": total_tokens or None,
+                                                "last": "", "handoffs": handoffs})
+                return
+            started = heard = time.monotonic()
+            size, verdict, detail = 0, None, ""
+            while worker.poll() is None:
+                time.sleep(float(os.environ.get("FOREMAN_POLL", "1")))
+                now = time.monotonic()
+                grown = os.path.getsize(job["log"]) + os.path.getsize(job["errors"])
+                if grown != size:
+                    size, heard = grown, now
+                    offset = read_new(job["log"], offset, progress)
+                if stopping:
+                    verdict, detail = "stopped", "stopped on request"
+                elif now - started > job["max_s"]:
+                    verdict, detail = "overtime", f"ran longer than {job['max_s'] / 60:.0f} min"
+                elif can_handoff and progress.context > handoff_tokens:
+                    verdict, detail = "handoff", ""
+                elif not progress.running and now - heard > job["silence_s"]:
+                    verdict, detail = "stalled", f"silent for {job['silence_s'] / 60:.0f} min"
+                elif progress.running and now - heard > job["silence_s"] + job["command_s"]:
+                    verdict, detail = "stalled", "a command ran past the test time limit"
+                if verdict:
+                    kill(worker)
+                    break
+            kill_leftovers(worker)
+            read_new(job["log"], offset, progress)
+            total_tokens += progress.tokens or 0
+            total_seconds += int(time.monotonic() - started)
+            if verdict == "handoff":
+                if handoffs >= max_handoffs:
+                    verdict, detail = "handoffs", f"needed more than {max_handoffs} handoffs"
+                else:
+                    handoffs += 1
+                    clear_index_lock(job["cwd"])
+                    prompt = handoff_prompt(job.get("prompt", ""), job["cwd"], progress)
+                    job["handoffs"] = handoffs
+                    job["seconds_offset"] = total_seconds
+                    job["worker_started_wall"] = time.time()
+                    write_json(job_path, job)
+                    continue
+            break
     stderr = Path(job["errors"]).read_text(errors="replace")
     if not verdict:
         failed = worker.returncode or progress.error
@@ -147,9 +204,9 @@ def supervise(job_path):
         text_file = job["result_file"].replace(".result.json", ".final.md")
         Path(text_file).write_text(progress.text)
     write_json(job["result_file"], {
-        "outcome": verdict, "detail": " ".join(detail.split())[:200], "tokens": progress.tokens,
-        "model": progress.model, "seconds": int(time.monotonic() - started), "last": progress.last,
-        "final": text_file})
+        "outcome": verdict, "detail": " ".join(detail.split())[:200], "tokens": total_tokens or None,
+        "model": progress.model, "seconds": total_seconds, "last": progress.last,
+        "final": text_file, "handoffs": handoffs})
 
 
 def kill_leftovers(worker):
