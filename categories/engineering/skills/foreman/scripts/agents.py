@@ -159,6 +159,7 @@ class Progress:
         self.provider = provider
         self.last, self.model, self.text, self.error = "starting", "", "", ""
         self.running, self.usage = set(), {}
+        self.context = 0
 
     @property
     def tokens(self):
@@ -179,6 +180,9 @@ class Progress:
             usage = message.get("usage") or {}
             self.usage[message.get("id")] = sum(usage.get(key) or 0 for key in (
                 "input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"))
+            if not event.get("parent_tool_use_id"):
+                self.context = sum(usage.get(key) or 0 for key in (
+                    "input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
             for block in message.get("content") or []:
                 if block.get("type") == "tool_use":
                     given = block.get("input") or {}
@@ -211,6 +215,7 @@ class Progress:
             cache = used.get("cache") or {}
             self.usage[part.get("id")] = sum((used.get("input") or 0, used.get("output") or 0,
                                               cache.get("read") or 0, cache.get("write") or 0))
+            self.context = sum((used.get("input") or 0, cache.get("read") or 0, cache.get("write") or 0))
         elif kind == "error":
             self.error = json.dumps(event.get("error") or event)[:400]
 
@@ -229,6 +234,7 @@ class Progress:
             self.model = data.get("chosenModel") or data.get("model") or ""
         elif kind == "assistant.usage":
             self.usage[event.get("id")] = (data.get("inputTokens") or 0) + (data.get("outputTokens") or 0)
+            self.context = data.get("inputTokens") or 0
         elif kind == "session.error":
             self.error = f"{data.get('errorCode') or ''} {data.get('message') or ''}".strip()
 

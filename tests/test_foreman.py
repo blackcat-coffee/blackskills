@@ -995,6 +995,62 @@ class UnitTest(unittest.TestCase):
         progress.feed({"type": "session.error", "data": {"errorCode": "quota_exceeded", "message": "over"}})
         self.assertIn("quota_exceeded", agents.limit_in(progress, ""))
 
+    def test_claude_context_is_latest_step_without_subagents(self):
+        import agents
+        progress = agents.Progress("claude")
+        self.assertEqual(progress.context, 0)
+        progress.feed({"type": "assistant", "message": {"id": "a1", "usage": {
+            "input_tokens": 10, "cache_creation_input_tokens": 20, "cache_read_input_tokens": 30, "output_tokens": 40},
+            "content": []}})
+        self.assertEqual(progress.context, 60)
+        self.assertEqual(progress.tokens, 100)
+        progress.feed({"type": "assistant", "parent_tool_use_id": "toolu_1", "message": {"id": "a2", "usage": {
+            "input_tokens": 1, "cache_creation_input_tokens": 2, "cache_read_input_tokens": 3, "output_tokens": 4},
+            "content": []}})
+        self.assertEqual(progress.context, 60)
+        progress.feed({"type": "assistant", "message": {"id": "a3", "usage": {
+            "input_tokens": 5, "cache_creation_input_tokens": 6, "cache_read_input_tokens": 7, "output_tokens": 8},
+            "content": []}})
+        self.assertEqual(progress.context, 18)
+        self.assertEqual(progress.tokens, 136)
+
+    def test_opencode_context_is_latest_step_finish(self):
+        import agents
+        progress = agents.Progress("opencode")
+        self.assertEqual(progress.context, 0)
+        progress.feed({"type": "step_finish", "part": {"id": "s1", "tokens": {
+            "input": 10, "output": 40, "cache": {"read": 20, "write": 30}}}})
+        self.assertEqual(progress.context, 60)
+        self.assertEqual(progress.tokens, 100)
+        progress.feed({"type": "step_finish", "part": {"id": "s2", "tokens": {
+            "input": 1, "output": 2, "cache": {"read": 3, "write": 4}}}})
+        self.assertEqual(progress.context, 8)
+        self.assertEqual(progress.tokens, 110)
+
+    def test_copilot_context_is_latest_input_tokens(self):
+        import agents
+        progress = agents.Progress("copilot")
+        self.assertEqual(progress.context, 0)
+        progress.feed({"type": "assistant.usage", "id": "u1", "data": {"inputTokens": 500, "outputTokens": 50}})
+        self.assertEqual(progress.context, 500)
+        self.assertEqual(progress.tokens, 550)
+        progress.feed({"type": "assistant.usage", "id": "u2", "data": {"inputTokens": 120, "outputTokens": 10}})
+        self.assertEqual(progress.context, 120)
+        self.assertEqual(progress.tokens, 680)
+
+    def test_handoff_limits_have_defaults_and_can_be_overridden(self):
+        import common
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            own = root / "workers.toml"
+            own.write_text("[limits]\nhandoff_tokens = 9000\nmax_handoffs = 7\n")
+            with unittest.mock.patch.object(common, "user_config_path", return_value=root / "none.toml"):
+                cfg = common.config(root)
+        self.assertEqual(common.LIMITS["handoff_tokens"], 150000)
+        self.assertEqual(common.LIMITS["max_handoffs"], 3)
+        self.assertEqual(cfg["limits"]["handoff_tokens"], 9000)
+        self.assertEqual(cfg["limits"]["max_handoffs"], 7)
+
 
 if __name__ == "__main__":
     unittest.main()
