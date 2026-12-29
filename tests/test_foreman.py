@@ -127,6 +127,27 @@ if act == "taskstuck":
          "content": [{"type": "text", "text": "task 1: done"}]}})
     say({"type": "result", "result": "task 1: done"})
     sys.exit(0)
+if act == "tasksearly":
+    if "carrying on earlier work" in prompt:
+        open("handoff_prompt.txt", "w").write(prompt)
+        name = f"file{number[1]}.txt"
+        open(name, "w").write("done")
+        subprocess.run(["git", "add", name], check=True)
+        subprocess.run(["git", "commit", "-qm", "task2"], check=True)
+        say({"type": "assistant", "message": {"id": "m2", "usage": {"input_tokens": 10, "output_tokens": 10},
+             "content": [{"type": "text", "text": "task 1: done\\ntask 2: done"}]}})
+        say({"type": "result", "result": "task 1: done\\ntask 2: done"})
+        sys.exit(0)
+    else:
+        open("task1.txt", "w").write("done")
+        subprocess.run(["git", "add", "task1.txt"], check=True)
+        subprocess.run(["git", "commit", "-qm", "task1"], check=True)
+        say({"type": "assistant", "message": {"id": "m1", "usage": {"input_tokens": 10, "output_tokens": 10},
+             "content": [{"type": "text", "text": "task 1: done"}]}})
+        say({"type": "assistant", "message": {"id": "m2", "usage": {"input_tokens": 10, "output_tokens": 10},
+             "content": [{"type": "text", "text": "working on task 2"}]}})
+        say({"type": "result", "result": "working on task 2"})
+        sys.exit(0)
 if act in ("tasksgood", "tasksleft", "tasksfail", "taskslimit"):
     name = f"file{number[1]}.txt"
     open(name, "w").write("done")
@@ -1246,6 +1267,17 @@ class HandoffTest(ForemanTest):
         self.assertIn("task 2", prompt)
         self.assertIn("Make task two", prompt)
 
+    def test_hands_off_without_listing_tasks_reported_earlier(self):
+        self.plan_issues(task_body("tasksearly"))
+
+        output = self.run_worker()
+
+        self.assertIn("#2 done", output)
+        worktree = self.repo / ".worktrees/issue-2"
+        prompt = (worktree / "handoff_prompt.txt").read_text()
+        self.assertIn("- task 2: Make task two", prompt)
+        self.assertNotIn("- task 1: Make task one", prompt)
+
     def test_task_handoff_exhaustion_blocks_merge(self):
         issue = (f"## Goal\ntaskstuck\n\n## Tasks\n1. Make task one\n2. Make task two\n\n"
                  f"## Files\n- file2.txt (new)\n- task1.txt (new)\n\n## Test\n`test -f file2.txt`\n\n"
@@ -1297,12 +1329,10 @@ class TaskCheckTest(ForemanTest):
         self.assert_refuses_for_tasks_left("stopped", limits={"silence_min": 10})
 
     def test_failed_worker_with_tasks_left_cannot_be_merged(self):
-        self.assert_refuses_for_tasks_left("failed", act="tasksfail",
-                                           left=("task 1: Make task one", "task 2: Make task two"), reported=())
+        self.assert_refuses_for_tasks_left("failed", act="tasksfail")
 
     def test_limited_worker_with_tasks_left_cannot_be_merged(self):
-        self.assert_refuses_for_tasks_left("limit", act="taskslimit",
-                                           left=("task 1: Make task one", "task 2: Make task two"), reported=())
+        self.assert_refuses_for_tasks_left("limit", act="taskslimit")
 
     def test_completed_tasks_can_be_merged(self):
         self.plan_issues(task_body("tasksgood"))
@@ -1417,6 +1447,35 @@ class UnitTest(unittest.TestCase):
         self.assertEqual(common.LIMITS["max_handoffs"], 3)
         self.assertEqual(cfg["limits"]["handoff_tokens"], 9000)
         self.assertEqual(cfg["limits"]["max_handoffs"], 7)
+
+    def test_task_done_is_kept_from_every_message_of_a_run(self):
+        import agents, jobs
+        tasks = [{"n": 1, "text": "first"}, {"n": 2, "text": "second"}]
+        events = {
+            "claude": [
+                {"type": "assistant", "message": {"id": "m1", "content": [
+                    {"type": "text", "text": "task 1: done"}]}},
+                {"type": "assistant", "message": {"id": "m2", "content": [
+                    {"type": "text", "text": "working on task 2"}]}},
+                {"type": "result", "is_error": True, "result": "You've hit your usage limit"},
+            ],
+            "opencode": [
+                {"type": "text", "part": {"text": "task 1: done"}},
+                {"type": "text", "part": {"text": "working on task 2"}},
+                {"type": "error", "error": {"message": "usage limit"}},
+            ],
+            "copilot": [
+                {"type": "assistant.message", "data": {"content": "task 1: done"}},
+                {"type": "assistant.message", "data": {"content": "working on task 2"}},
+                {"type": "session.error", "data": {"errorCode": "quota_exceeded", "message": "usage limit"}},
+            ],
+        }
+        for provider, feed in events.items():
+            with self.subTest(provider=provider):
+                progress = agents.Progress(provider)
+                for event in feed:
+                    progress.feed(event)
+                self.assertEqual(jobs.task_status("\n".join(progress.texts), tasks), [tasks[1]])
 
     def test_result_tasks_left_falls_back_to_the_final_report(self):
         import jobs
