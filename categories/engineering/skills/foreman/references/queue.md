@@ -12,7 +12,7 @@ Several parents, one PR each, without waiting for merges. You keep the queue; a 
 
 ## 3. Run
 
-One parent at a time. Inside Herdr (`HERDR_ENV=1`), offer the live pane once, then run `$F status <n> --pane` for each parent as you start it (this works before the feature branch exists). Start a sub-agent and wait for its report before the next:
+One parent at a time. Inside Herdr the live pane opens by itself as each parent's worker starts; outside Herdr, give the user the `$F status <n> --watch` command once. Start a sub-agent and wait for its report before the next:
 
 > Run the `foreman` skill for parent #<n>, from step 3; its file is `<path to SKILL.md>`.
 > Already agreed: <the answers that apply>.
