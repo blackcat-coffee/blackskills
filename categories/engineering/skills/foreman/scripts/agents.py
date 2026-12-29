@@ -153,12 +153,12 @@ def events(path):
 
 
 class Progress:
-    """What a log says so far: last action, commands running, tokens, model, errors, final text."""
+    """What a log says so far: last action, commands running, tokens, model, errors, all text."""
 
     def __init__(self, provider):
         self.provider = provider
         self.last, self.model, self.text, self.error = "starting", "", "", ""
-        self.running, self.usage = set(), {}
+        self.texts, self.running, self.usage = [], set(), {}
         self.context = 0
 
     @property
@@ -171,6 +171,10 @@ class Progress:
     def act(self, tool, detail):
         detail = str(detail or "").replace("\n", " ")
         self.last = f"{tool} {detail}".strip()[:60]
+
+    def says(self, text):
+        self.text = text
+        self.texts.append(text)
 
     def claude(self, event):
         kind, message = event.get("type"), event.get("message") or {}
@@ -189,13 +193,14 @@ class Progress:
                     self.running.add(block.get("id"))
                     self.act(block.get("name"), given.get("file_path") or given.get("command") or given.get("pattern"))
                 elif block.get("type") == "text" and block.get("text", "").strip():
-                    self.text = block["text"]
+                    self.says(block["text"])
                     self.act("says", block["text"])
         elif kind == "user" and isinstance(message.get("content"), list):
             for block in message["content"]:
                 self.running.discard(block.get("tool_use_id"))
         elif kind == "result":
-            self.text = event.get("result") or self.text
+            if event.get("result"):
+                self.says(event["result"])
             if event.get("is_error"):
                 self.error = str(event.get("result") or event.get("subtype"))
         elif kind == "rate_limit_event":
@@ -208,7 +213,7 @@ class Progress:
             given = (part.get("state") or {}).get("input") or {}
             self.act(part.get("tool"), given.get("path") or given.get("command") or given.get("pattern"))
         elif kind == "text" and part.get("text", "").strip():
-            self.text = part["text"]
+            self.says(part["text"])
             self.act("says", part["text"])
         elif kind == "step_finish":
             used = part.get("tokens") or {}
@@ -228,7 +233,7 @@ class Progress:
         elif kind.startswith("tool.execution_complete"):
             self.running.discard(data.get("toolCallId"))
         elif kind == "assistant.message" and data.get("content"):
-            self.text = data["content"]
+            self.says(data["content"])
             self.act("says", data["content"])
         elif kind == "session.auto_mode_resolved":
             self.model = data.get("chosenModel") or data.get("model") or ""
