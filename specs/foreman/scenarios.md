@@ -53,3 +53,9 @@
 **Start:** two parents in a queue, run inside Herdr.
 **Request:** `foreman`.
 **Afterwards:** the queue's session offers the live pane once and runs `status <parent> --pane` for each parent as it starts it (before the feature branch exists); both appear in one pane for this repository and Herdr tab. A parent whose PR is merged into main drops off, and the pane closes when none is left. The sub-agents offer no live table. Outside Herdr nothing changes.
+
+## 10. A handoff
+
+**Start:** a worker on a sub-issue with two tasks; the first is done and committed, and the worker's context passes `handoff_tokens`.
+**Request:** none; the session is waiting.
+**Afterwards:** the worker is replaced by a fresh worker in the same worktree, which continues with the remaining task. Needing a handoff past `max_handoffs` ends the job with the outcome `handoffs`, a failed attempt. Review and conflict workers are never handed off.

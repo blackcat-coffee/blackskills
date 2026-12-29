@@ -31,6 +31,9 @@ Create each as a sub-issue of the parent ([how](mattpocock/sub-issues.md)), in b
 ## Goal
 <The behaviour that exists when this issue is done.>
 
+## Tasks
+1. <A step the worker can finish and commit.>
+
 ## Files
 - path/to/file (new)
 - path/to/other (edit)
