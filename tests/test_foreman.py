@@ -1,6 +1,7 @@
 import contextlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -240,6 +241,7 @@ class ForemanTest(unittest.TestCase):
         self.repo.mkdir()
         bin_dir = self.root / "bin"
         bin_dir.mkdir()
+        self.bin_dir = bin_dir
         for name, source in (("gh", FAKE_GH), ("claude", FAKE_CLAUDE), ("opencode", FAKE_OPENCODE), ("herdr", FAKE_HERDR)):
             (bin_dir / name).write_text(source)
             (bin_dir / name).chmod(0o755)
@@ -253,6 +255,7 @@ class ForemanTest(unittest.TestCase):
         self.env.update(
             HOME=str(self.root), PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}", FAKE_ISSUES=str(self.issues),
             GH_BIN=str(bin_dir / "gh"), FOREMAN_POLL="0.1", FAKE_OPENCODE=opencode_catalog(),
+            FOREMAN_CACHE=str(self.root / ".cache/foreman"),
             FAKE_HERDR_LOG=str(self.herdr_log), FAKE_HERDR_STATE=str(self.herdr_state),
             GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@e", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@e")
         self.git("init", "-qb", "main")
@@ -634,7 +637,8 @@ class PaneTest(ForemanTest):
     def foreman_herdr(self, *args, code=0, tab="tab1"):
         env = dict(self.env)
         env["HERDR_ENV"] = "1"
-        env["HERDR_TAB_ID"] = tab
+        if tab is not None:
+            env["HERDR_TAB_ID"] = tab
         result = subprocess.run([sys.executable, str(SCRIPTS / "foreman.py"), *map(str, args)], cwd=self.repo,
                                 env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, code, result.stdout + result.stderr)
@@ -1027,6 +1031,101 @@ class PaneTest(ForemanTest):
         self.assertFalse(path.exists())
         self.assertIn(["pane", "close", "pane-1"], self.herdr_calls())
         self.assertEqual([json.loads(line) for line in order.read_text().splitlines()], [["pane-1", False]])
+
+    def test_dispatch_opens_one_pane_and_adds_another_parent(self):
+        self.plan_issues(body("good", 2), body("good", 3))
+        self.foreman("start", 1)
+        self.foreman_herdr("dispatch", 1, 2)
+        self.assertEqual(self.pane_state()["parents"], [1])
+        self.assertIn("#2 done", self.foreman("wait", 1, "--timeout", 40))
+
+        self.foreman("start", 3)
+        self.foreman_herdr("dispatch", 3, 3)
+        self.assertIn("#3 done", self.foreman("wait", 3, "--timeout", 40))
+        self.assertEqual(self.pane_state()["parents"], [1, 3])
+        calls = self.herdr_calls()
+        self.assertEqual([c[:2] for c in calls].count(["pane", "split"]), 1)
+        self.assertTrue(any(c[:2] == ["pane", "send-text"] and c[2] == "pane-1" for c in calls))
+        self.assertTrue(any(c[:2] == ["pane", "send-keys"] and c[2] == "pane-1" for c in calls))
+
+    def test_review_and_resolve_open_pane_automatically_and_reopen_it_when_dead(self):
+        self.plan_issues(body("good", 2))
+        self.foreman("start", 1)
+        self.foreman_herdr("review", 1, "--agent", "claude-opus-high")
+        self.assertIn("review1 done", self.foreman("wait", 1, "--timeout", 40))
+        self.assertEqual(self.pane_state()["parents"], [1])
+
+        self.set_pane_dead("pane-1")
+        feature = self.repo / ".worktrees/feat-1"
+        (feature / "conflict.txt").write_text("feature\n")
+        self.git("add", "conflict.txt", cwd=feature)
+        self.git("commit", "-qm", "feature", cwd=feature)
+        (self.repo / "conflict.txt").write_text("main\n")
+        self.git("add", "conflict.txt")
+        self.git("commit", "-qm", "main")
+        merge = subprocess.run(["git", "merge", "main"], cwd=feature, env=self.env,
+                               capture_output=True, text=True)
+        self.assertNotEqual(merge.returncode, 0)
+
+        self.foreman_herdr("resolve", 1, "--agent", "claude-sonnet-medium")
+        self.assertIn("resolve done", self.foreman("wait", 1, "--timeout", 40))
+        self.assertEqual(self.pane_state()["pane_id"], "pane-2")
+        self.assertEqual(self.pane_state()["parents"], [1])
+        self.assertEqual([c[:2] for c in self.herdr_calls()].count(["pane", "split"]), 2)
+
+    def test_pane_failures_do_not_stop_workers_or_change_exit_code(self):
+        self.plan_issues(body("good", 2), body("good", 3), body("good", 4))
+        self.foreman("start", 1)
+        herdr = self.bin_dir / "herdr"
+        original = herdr.read_text()
+        variants = (
+            ("missing", None),
+            ("fails", "#!/usr/bin/env python3\nimport sys\nsys.exit(1)\n"),
+            ("unexpected", "#!/usr/bin/env python3\nprint('not json')\n"),
+        )
+        try:
+            for number, (name, script) in enumerate(variants, start=2):
+                with self.subTest(name=name):
+                    if script is None:
+                        safe = self.root / "safe-bin"
+                        safe.mkdir(exist_ok=True)
+                        for tool in ("python3", "git", "bash"):
+                            link = safe / tool
+                            if not link.exists():
+                                link.symlink_to(shutil.which(tool))
+                        herdr.unlink()
+                        path = self.env["PATH"]
+                        self.env["PATH"] = f"{safe}{os.pathsep}{self.bin_dir}"
+                    else:
+                        herdr.write_text(script)
+                        herdr.chmod(0o755)
+                    try:
+                        self.foreman_herdr("dispatch", 1, number)
+                        self.assertIn(f"#{number} done", self.foreman("wait", 1, "--timeout", 40))
+                    finally:
+                        if script is None:
+                            herdr.write_text(original)
+                            herdr.chmod(0o755)
+                            self.env["PATH"] = path
+        finally:
+            herdr.write_text(original)
+            herdr.chmod(0o755)
+
+    def test_missing_tab_id_does_not_stop_dispatch(self):
+        self.plan_issues(body("good", 2))
+        self.foreman("start", 1)
+        self.foreman_herdr("dispatch", 1, 2, tab=None)
+        self.assertIn("#2 done", self.foreman("wait", 1, "--timeout", 40))
+        self.assertEqual(self.herdr_calls(), [])
+        self.assertFalse(self.pane_state_path().exists())
+
+    def test_outside_herdr_dispatch_does_not_touch_pane(self):
+        self.plan_issues(body("good", 2))
+        self.foreman("start", 1)
+        self.foreman("dispatch", 1, 2)
+        self.assertIn("#2 done", self.foreman("wait", 1, "--timeout", 40))
+        self.assertEqual(self.herdr_calls(), [])
+        self.assertFalse((self.root / ".cache/foreman/panes").exists())
 
 
 class HandoffTest(ForemanTest):

@@ -3,7 +3,7 @@ name: foreman
 description: Run cheaper coding agents on the sub-issues of one or more parent GitHub issues, merge their work and open a PR per parent.
 disable-model-invocation: true
 metadata:
-  version: "1.5.1"
+  version: "1.6.0"
 ---
 
 # Foreman
@@ -45,7 +45,7 @@ Done when: `plan` shows nothing missing.
 5. Run `plan` again, so added sub-issues are picked up, and repeat from 2.
 6. When all are merged, follow [finishing](references/finish.md): merge main, review, one fix round, PR.
 
-Offer the live table once: inside Herdr (`HERDR_ENV=1`) `$F status <parent> --pane`, elsewhere give the user the `$F status <parent> --watch` command, written out in full.
+Outside Herdr, offer the live table once: give the user the `$F status <parent> --watch` command, written out in full. Inside Herdr the live pane opens by itself whenever a worker starts.
 
 Done when: the PR is open, or you have stopped to ask.
 
