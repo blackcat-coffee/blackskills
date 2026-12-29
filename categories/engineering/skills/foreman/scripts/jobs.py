@@ -202,7 +202,7 @@ def supervise(job_path):
             reports.append(progress.text or "")
             total_tokens += progress.tokens or 0
             total_seconds += int(time.monotonic() - started)
-            tasks_left = task_status("\n".join(reports), job.get("tasks") or [])
+            tasks_left = task_status("\n".join(progress.texts), tasks_left)
             if not verdict:
                 stderr = Path(job["errors"]).read_text(errors="replace")
                 failed = worker.returncode or progress.error
