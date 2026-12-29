@@ -158,7 +158,7 @@ def table(parent):
     return "\n".join("  ".join([*(str(row[i]).ljust(widths[i]) for i in range(7)), str(row[7])]) for row in rows)
 
 
-def launch(cfg, parent, issue, agent, prompt, cwd, tests, tier, read_only=False):
+def launch(cfg, parent, issue, agent, prompt, cwd, tests, tier, read_only=False, tasks=()):
     model = model_of(cfg, agent)
     if agents.model_gone(model):
         raise Fail(f"{agent} uses {model['model']}, which is no longer offered", 2)
@@ -176,6 +176,7 @@ def launch(cfg, parent, issue, agent, prompt, cwd, tests, tier, read_only=False)
         "agent": agent, "provider": model["provider"], "model": model["model"], "tier": tier,
         "paid": model.get("cost") == "paid", "cwd": str(cwd), "command": command, "env": env,
         "prompt": prompt, "effort": model.get("effort"), "tests": tests, "read_only": read_only,
+        "tasks": list(tasks),
         "handoff_tokens": limits["handoff_tokens"], "max_handoffs": limits["max_handoffs"],
         "max_s": 60 * limits[f"max_min_{tier}"], "silence_s": 60 * limits["silence_min"],
         "command_s": 60 * limits["test_timeout_min"],
@@ -420,7 +421,7 @@ def cmd_dispatch(args):
     rules = (HERE.parent / "references" / "worker-rules.md").read_text()
     prompt = PROMPT.format(rules=rules, number=args.issue, title=issue["title"], body=issue["body"])
     try:
-        launch(cfg, parent, args.issue, agent, prompt, path, [issue["test"]], issue["tier"])
+        launch(cfg, parent, args.issue, agent, prompt, path, [issue["test"]], issue["tier"], tasks=issue["tasks"])
     except Fail:
         drop_worktree(path, branch)
         raise
