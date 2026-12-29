@@ -56,6 +56,6 @@
 
 ## 10. A handoff
 
-**Start:** a worker on a sub-issue with two tasks; the first is done and committed, and the worker's context passes `handoff_tokens`.
+**Start:** a worker on a sub-issue with two tasks; it commits the first task and writes `task 1: done` as soon as it commits, then its context passes `handoff_tokens`.
 **Request:** none; the session is waiting.
-**Afterwards:** the worker is replaced by a fresh worker in the same worktree, which continues with the remaining task. Needing a handoff past `max_handoffs` ends the job with the outcome `handoffs`, a failed attempt. Review and conflict workers are never handed off.
+**Afterwards:** the worker is replaced by a fresh worker in the same worktree, whose prompt lists only task 2 as left to do; a `task N: done` line from any earlier message, even one followed by other text or a failure or usage limit, counts. Workers write `task N: done` as soon as they commit each task and still list every task in their final answer. Needing a handoff past `max_handoffs` ends the job with the outcome `handoffs`, a failed attempt. Review and conflict workers are never handed off.
