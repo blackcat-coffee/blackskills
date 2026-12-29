@@ -172,7 +172,7 @@ def launch(cfg, parent, issue, agent, prompt, cwd, tests, tier, read_only=False,
         tests = [f"bash {TEST_SCRIPT}"]
     command, env = agents.command(model["provider"], model["model"], model.get("effort"), prompt, tests, read_only)
     limits = cfg["limits"]
-    return jobs.start(parent, issue, {
+    job = jobs.start(parent, issue, {
         "agent": agent, "provider": model["provider"], "model": model["model"], "tier": tier,
         "paid": model.get("cost") == "paid", "cwd": str(cwd), "command": command, "env": env,
         "prompt": prompt, "effort": model.get("effort"), "tests": tests, "read_only": read_only,
@@ -183,6 +183,12 @@ def launch(cfg, parent, issue, agent, prompt, cwd, tests, tier, read_only=False,
         # OpenCode reports a command only when it ends, so its silence must outlast a test run.
         **({"silence_s": 60 * max(limits["silence_min"], limits["test_timeout_min"])}
            if model["provider"] == "opencode" else {})})
+    try:
+        import pane
+        pane.follow(parent)
+    except Exception:
+        pass
+    return job
 
 
 # ---------- subcommands ----------

@@ -50,9 +50,9 @@
 
 ## 9. The shared live pane
 
-**Start:** two parents in a queue, run inside Herdr.
+**Start:** two parents in a queue, run inside Herdr, with the pane closed by hand between them.
 **Request:** `foreman`.
-**Afterwards:** the queue's session offers the live pane once and runs `status <parent> --pane` for each parent as it starts it (before the feature branch exists); both appear in one pane for this repository and Herdr tab. A parent whose PR is merged into main drops off, and the pane closes when none is left. The sub-agents offer no live table. Outside Herdr nothing changes.
+**Afterwards:** starting any worker (`dispatch`, `resolve`, `review`) opens one live pane for this repository and Herdr tab or adds the parent to the one already there, with no separate command; both parents appear in it, and a pane closed by hand opens again on the next worker. A failure to open it does not stop the worker or change the exit code. A parent whose PR is merged into main drops off, and the pane closes when none is left. The skill no longer offers the pane inside Herdr; outside Herdr it still gives the `status <parent> --watch` command, and the sub-agents offer no live table.
 
 ## 10. A handoff
 

@@ -133,7 +133,17 @@ def watch(path, one_table):
         time.sleep(2)
 
 
-def open_pane(parent):
+def follow(parent):
+    """Open or update the live pane without letting a failure stop the worker."""
+    if not os.environ.get("HERDR_ENV"):
+        return
+    try:
+        open_pane(parent, quiet=True)
+    except Exception:
+        pass
+
+
+def open_pane(parent, quiet=False):
     if not os.environ.get("HERDR_ENV"):
         raise Fail("not inside Herdr: run `status --watch` in any terminal", 2)
     tab_id = os.environ.get("HERDR_TAB_ID")
@@ -165,7 +175,8 @@ def open_pane(parent):
             current["parents"] = kept
             current["branches"] = known
             write_json(path, current)
-            print(f"live table in pane {current['pane_id']}")
+            if not quiet:
+                print(f"live table in pane {current['pane_id']}")
             return
         state = {"parents": [parent], "branches": {}}
         if branch:
@@ -179,4 +190,5 @@ def open_pane(parent):
         command = shlex.join([sys.executable, str(Path(__file__).resolve().parent / "foreman.py"), "_pane", str(path)])
         run(["herdr", "pane", "send-text", pane, f"cd {shlex.quote(str(repo_root()))} && {command}"])
         run(["herdr", "pane", "send-keys", pane, "Enter"])
-        print(f"live table in pane {pane}")
+        if not quiet:
+            print(f"live table in pane {pane}")
