@@ -60,7 +60,7 @@ The skill runs these; you rarely need them. They are subcommands of `scripts/for
 | `queue [parent...]` | Which parents a queue runs, in order, and which it skips |
 | `merge-order <parent...>` | The order to merge a queue's pull requests in |
 
-In Herdr, `--pane` opens one live pane for this repository and tab and adds the parent to it. A parent drops off when its pull request is merged, and the pane closes when none are left. Outside Herdr, nothing changes.
+Inside Herdr, a live pane for this repository and tab opens by itself when a worker starts (`dispatch`, `resolve`, `review`), adding the parent to it; `status <parent> --pane` opens or updates it too. A parent drops off when its pull request is merged, and the pane closes when none are left. Outside Herdr, `--pane` does nothing.
 
 Run state and worker logs are in `~/.cache/foreman/`. In your repository it adds `.worktrees/` and `.foreman-test.sh` to `.git/info/exclude`.
 

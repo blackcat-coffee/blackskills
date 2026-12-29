@@ -730,6 +730,26 @@ class PaneTest(ForemanTest):
         self.assertIn("live table in pane pane-2", out)
         self.assertEqual([c[:2] for c in self.herdr_calls()].count(["pane", "split"]), 2)
 
+    def test_dead_pane_replacement_keeps_saved_parents_and_branches(self):
+        self.plan_issues(body("good", 2), body("good", 3))
+        self.foreman("start", 1)
+        self.foreman("start", 3)
+        self.foreman_herdr("status", 1, "--pane")
+        self.foreman_herdr("status", 3, "--pane")
+        before = self.pane_state()
+        self.assertEqual(before["parents"], [1, 3])
+        self.assertTrue(before["branches"]["1"].startswith("feat/1-"))
+        self.assertTrue(before["branches"]["3"].startswith("feat/3-"))
+        self.set_pane_dead(before["pane_id"])
+
+        self.foreman_herdr("dispatch", 1, 2)
+        self.assertIn("#2 done", self.foreman("wait", 1, "--timeout", 40))
+        after = self.pane_state()
+        self.assertEqual(after["pane_id"], "pane-2")
+        self.assertEqual(after["parents"], [1, 3])
+        self.assertEqual(after["branches"], before["branches"])
+        self.assertEqual([c[:2] for c in self.herdr_calls()].count(["pane", "split"]), 2)
+
     def test_dead_view_process_opens_new_pane_without_touching_old(self):
         self.plan_issues(body("good", 2))
         self.foreman_herdr("status", 1, "--pane")
