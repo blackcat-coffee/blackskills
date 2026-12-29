@@ -183,10 +183,8 @@ COLORS = {"in-progress": "FBCA04", "merged": "8250DF", "failed": "D73A4A", "work
 def set_state(number, state):
     """Put one state label on an issue and take the others off."""
     gh("label", "create", state, "--color", COLORS[state], "--force")
-    args = ["issue", "edit", str(number), "--add-label", state]
+    gh("issue", "edit", str(number), "--add-label", state)
+    # Removing a label the repository has never had fails, so remove them one at a time.
     for other in ("in-progress", "merged", "failed"):
         if other != state:
-            args += ["--remove-label", other]
-    # Removing a label the repository has never had fails, so add and remove separately then.
-    if run([os.environ.get("GH_BIN", "gh"), *args], cwd=repo_root(), check=False).returncode:
-        gh("issue", "edit", str(number), "--add-label", state)
+            gh("issue", "edit", str(number), "--remove-label", other, check=False)
