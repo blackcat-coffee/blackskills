@@ -47,3 +47,9 @@
 **Start:** a project with a `roadmap` issue whose item links a parent; that parent's PR is merged.
 **Request:** "The PR is merged."
 **Afterwards:** the worktrees and branches are cleaned up; `next-up` ran in this session and proposed ticking the item, changing the roadmap only after approval. Two merges reported at once give one run. With no roadmap issue, `next-up` is not run.
+
+## 9. The shared live pane
+
+**Start:** two parents in a queue, run inside Herdr.
+**Request:** `foreman`.
+**Afterwards:** the queue's session offers the live pane once and runs `status <parent> --pane` for each parent as it starts it (before the feature branch exists); both appear in one pane for this repository and Herdr tab. A parent whose PR is merged into main drops off, and the pane closes when none is left. The sub-agents offer no live table. Outside Herdr nothing changes.

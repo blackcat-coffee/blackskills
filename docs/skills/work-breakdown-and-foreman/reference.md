@@ -51,12 +51,14 @@ The skill runs these; you rarely need them. They are subcommands of `scripts/for
 
 | Command | What it does |
 | --- | --- |
-| `status <parent> [--watch]` | Table of workers: stage, time, tokens, last action |
+| `status <parent> [--watch] [--pane]` | Table of workers: stage, time, tokens, last action |
 | `stop <parent> <issue>` | Stop a worker |
 | `limits list`, `limits clear <provider>` | Usage limits it knows of |
 | `plan <parent>` | Each issue's state |
 | `queue [parent...]` | Which parents a queue runs, in order, and which it skips |
 | `merge-order <parent...>` | The order to merge a queue's pull requests in |
+
+In Herdr, `--pane` opens one live pane for this repository and tab and adds the parent to it. A parent drops off when its pull request is merged, and the pane closes when none are left. Outside Herdr, nothing changes.
 
 Run state and worker logs are in `~/.cache/foreman/`. In your repository it adds `.worktrees/` and `.foreman-test.sh` to `.git/info/exclude`.
 
