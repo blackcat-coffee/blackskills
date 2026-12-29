@@ -88,6 +88,34 @@ if act == "stuckhandoff":
     say({"type": "assistant", "message": {"id": "big", "usage": {"input_tokens": 500, "output_tokens": 1},
          "content": [{"type": "text", "text": "working"}]}})
     time.sleep(60)
+if act == "tasksmiss":
+    if "carrying on earlier work" in prompt:
+        open("handoff_prompt.txt", "w").write(prompt)
+        name = f"file{number[1]}.txt"
+        open(name, "w").write("done")
+        subprocess.run(["git", "add", name], check=True)
+        subprocess.run(["git", "commit", "-qm", "task2"], check=True)
+        say({"type": "assistant", "message": {"id": "m2", "usage": {"input_tokens": 10, "output_tokens": 10},
+             "content": [{"type": "text", "text": "task 1: done\\ntask 2: done"}]}})
+        say({"type": "result", "result": "task 1: done\\ntask 2: done"})
+        sys.exit(0)
+    else:
+        open("task1.txt", "w").write("done")
+        subprocess.run(["git", "add", "task1.txt"], check=True)
+        subprocess.run(["git", "commit", "-qm", "task1"], check=True)
+        say({"type": "assistant", "message": {"id": "m1", "usage": {"input_tokens": 10, "output_tokens": 10},
+             "content": [{"type": "text", "text": "task 1: done"}]}})
+        say({"type": "result", "result": "task 1: done"})
+        sys.exit(0)
+if act == "taskstuck":
+    if "carrying on earlier work" not in prompt:
+        open("task1.txt", "w").write("done")
+        subprocess.run(["git", "add", "task1.txt"], check=True)
+        subprocess.run(["git", "commit", "-qm", "task1"], check=True)
+    say({"type": "assistant", "message": {"id": "m1", "usage": {"input_tokens": 10, "output_tokens": 10},
+         "content": [{"type": "text", "text": "task 1: done"}]}})
+    say({"type": "result", "result": "task 1: done"})
+    sys.exit(0)
 if act == "silent":
     time.sleep(60)
 if act == "command":
@@ -1027,6 +1055,44 @@ class HandoffTest(ForemanTest):
         result = [json.loads(p.read_text()) for p in (self.root / ".cache/foreman/runs").rglob("review1-*.result.json")][0]
         self.assertEqual(result["outcome"], "done")
         self.assertEqual(result.get("handoffs", 0), 0)
+
+    def test_hands_off_when_a_task_is_left_undone(self):
+        issue = (f"## Goal\ntasksmiss\n\n## Tasks\n1. Make task one\n2. Make task two\n\n"
+                 f"## Files\n- file2.txt (new)\n- task1.txt (new)\n\n## Test\n`test -f file2.txt`\n\n"
+                 f"## Blocked by\nNone\n\n## Worker\n- tier: M\n- sensitive: no (code only)\n"
+                 f"- complex: no (routine file change)\n- agent: claude-sonnet-medium\n")
+        self.plan_issues(issue)
+
+        output = self.run_worker()
+
+        self.assertIn("#2 done", output)
+        result = [json.loads(p.read_text()) for p in (self.root / ".cache/foreman/runs").rglob("2-*.result.json")][0]
+        self.assertEqual(result["outcome"], "done")
+        self.assertEqual(result["handoffs"], 1)
+        worktree = self.repo / ".worktrees/issue-2"
+        self.assertTrue((worktree / "task1.txt").exists())
+        self.assertTrue((worktree / "file2.txt").exists())
+        prompt = (worktree / "handoff_prompt.txt").read_text()
+        self.assertIn("carrying on earlier work", prompt)
+        self.assertIn("task 2", prompt)
+        self.assertIn("Make task two", prompt)
+
+    def test_task_handoff_exhaustion_blocks_merge(self):
+        issue = (f"## Goal\ntaskstuck\n\n## Tasks\n1. Make task one\n2. Make task two\n\n"
+                 f"## Files\n- file2.txt (new)\n- task1.txt (new)\n\n## Test\n`test -f file2.txt`\n\n"
+                 f"## Blocked by\nNone\n\n## Worker\n- tier: M\n- sensitive: no (code only)\n"
+                 f"- complex: no (routine file change)\n- agent: claude-sonnet-medium\n")
+        self.configure(extra="max_handoffs = 1\n")
+        self.plan_issues(issue)
+
+        output = self.run_worker()
+
+        self.assertIn("#2 handoffs", output)
+        result = [json.loads(p.read_text()) for p in (self.root / ".cache/foreman/runs").rglob("2-*.result.json")][0]
+        self.assertEqual(result["outcome"], "handoffs")
+        self.assertEqual(result["handoffs"], 1)
+        self.assertIn("ran out of handoffs", self.foreman("check", 1, 2, code=6))
+        self.assertIn("ran out of handoffs", self.foreman("merge", 1, 2, code=6))
 
 
 class UnitTest(unittest.TestCase):

@@ -5,6 +5,7 @@ The supervisor outlives the foreman session, so a stuck worker is stopped even w
 
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -111,7 +112,12 @@ def clear_index_lock(cwd):
         pass
 
 
-def handoff_prompt(original, cwd, progress):
+def task_status(text, tasks):
+    done = {int(n) for n in re.findall(r"(?mi)^task\s+(\d+)\s*:\s*done\s*$", text or "")}
+    return [task for task in tasks if task["n"] not in done]
+
+
+def handoff_prompt(original, cwd, progress, tasks_left=()):
     commits = git("log", "--oneline", "-20", cwd=cwd, check=False)
     status = git("status", "--short", cwd=cwd, check=False)
     diff = git("diff", "--stat", cwd=cwd, check=False)
@@ -121,6 +127,8 @@ def handoff_prompt(original, cwd, progress):
              status or "(clean)", "", "Diff stat:", diff or "(none)"]
     if staged:
         parts += ["", "Staged diff stat:", staged]
+    if tasks_left:
+        parts += ["", "Tasks left to do:", *[f"- task {t['n']}: {t['text']}" for t in tasks_left]]
     parts += ["", "The previous worker's last message:", progress.text or progress.last or "(none)"]
     return "\n".join(parts)
 
@@ -178,27 +186,32 @@ def supervise(job_path):
             read_new(job["log"], offset, progress)
             total_tokens += progress.tokens or 0
             total_seconds += int(time.monotonic() - started)
+            tasks_left = []
+            if not verdict:
+                stderr = Path(job["errors"]).read_text(errors="replace")
+                failed = worker.returncode or progress.error
+                verdict = "failed" if failed else "done"
+                if failed:
+                    detail = progress.error or stderr.strip()[-200:] or f"exit {worker.returncode}"
+                    if limit := agents.limit_in(progress, stderr):
+                        verdict, detail = "limit", limit
+                else:
+                    tasks_left = task_status(progress.text, job.get("tasks") or [])
+                    if tasks_left:
+                        verdict, detail = "handoff", ""
             if verdict == "handoff":
                 if handoffs >= max_handoffs:
                     verdict, detail = "handoffs", f"needed more than {max_handoffs} handoffs"
                 else:
                     handoffs += 1
                     clear_index_lock(job["cwd"])
-                    prompt = handoff_prompt(job.get("prompt", ""), job["cwd"], progress)
+                    prompt = handoff_prompt(job.get("prompt", ""), job["cwd"], progress, tasks_left)
                     job["handoffs"] = handoffs
                     job["seconds_offset"] = total_seconds
                     job["worker_started_wall"] = time.time()
                     write_json(job_path, job)
                     continue
             break
-    stderr = Path(job["errors"]).read_text(errors="replace")
-    if not verdict:
-        failed = worker.returncode or progress.error
-        verdict = "failed" if failed else "done"
-        if failed:
-            detail = progress.error or stderr.strip()[-200:] or f"exit {worker.returncode}"
-            if limit := agents.limit_in(progress, stderr):
-                verdict, detail = "limit", limit
     text_file = None
     if progress.text:
         text_file = job["result_file"].replace(".result.json", ".final.md")
