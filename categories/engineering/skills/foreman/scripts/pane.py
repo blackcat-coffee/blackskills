@@ -161,26 +161,24 @@ def open_pane(parent, quiet=False):
         removed = {str(p) for p in (state.get("parents") or [])} - {str(p) for p in parents}
         kept = [p for p in (current.get("parents") or []) if str(p) not in removed]
         known = {**(current.get("branches") or {}), **branches}
+        if not kept:
+            kept = [parent]
+        elif parent not in kept:
+            kept.append(parent)
+            if merged:
+                kept = [p for p in kept if p != parent]
+        else:
+            branch = known.get(str(parent)) or feature_branch(parent)
+            if branch:
+                known[str(parent)] = branch
         if pane_live(current):
-            if not kept:
-                kept = [parent]
-            elif parent not in kept:
-                kept.append(parent)
-                if merged:
-                    kept = [p for p in kept if p != parent]
-            else:
-                branch = known.get(str(parent)) or feature_branch(parent)
-                if branch:
-                    known[str(parent)] = branch
             current["parents"] = kept
             current["branches"] = known
             write_json(path, current)
             if not quiet:
                 print(f"live table in pane {current['pane_id']}")
             return
-        state = {"parents": [parent], "branches": {}}
-        if branch:
-            state["branches"][str(parent)] = branch
+        state = {"parents": kept, "branches": known}
         args = ["herdr", "pane", "split", "--current", "--direction", "down", "--no-focus"]
         reply = json.loads(run(args).stdout)
         pane = reply["result"]["pane"]["pane_id"]

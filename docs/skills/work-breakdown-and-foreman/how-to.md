@@ -13,7 +13,7 @@ You need a GitHub repository, a logged-in `gh`, Python 3.11 or newer, and at lea
 3. Answer its questions. The first time, it asks which of your agent CLIs it may use.
 4. Read the plan table and approve it, or say what to change. It then creates the parent issue and sub-issues. If your request is on the project's [roadmap](../next-up/README.md), the same approval covers linking the new parent there.
 5. Start a fresh session and run `/black-engineering:foreman <parent number>`.
-6. Watch if you like: run the `status --watch` command it gives you, or accept the Herdr pane. In Herdr, one pane shows every parent in this repository, and a parent drops off when its pull request is merged.
+6. Watch if you like: inside Herdr, one live pane opens by itself when a worker starts and shows every parent in this repository; a parent drops off when its pull request is merged. Outside Herdr, run the `status <parent> --watch` command it gives you.
 7. Review and merge the PR yourself. Then tell `foreman` it is merged. It cleans up and, if you have a roadmap, runs `next-up` to tick the item off and propose the next one.
 
 It stops and asks you when an issue cannot be done, a parent is blocked or a sensitive change needs a reviewer that keeps data.
