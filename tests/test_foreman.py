@@ -23,13 +23,23 @@ import json, os, sys, time
 path = os.environ["FAKE_ISSUES"]
 data = json.load(open(path))
 args = sys.argv[1:]
+DEFAULT_LABELS = ["in-progress", "merged", "failed", "work-breakdown"]
 def option(name):
     return [args[i + 1] for i, a in enumerate(args) if a == name]
 if args[:2] == ["issue", "view"]:
     issue = data["issues"][args[2]]
     print(json.dumps({**issue, "number": int(args[2]), "comments": []}))
+elif args[:2] == ["label", "create"]:
+    labels = data.setdefault("labels", list(DEFAULT_LABELS))
+    if args[2] not in labels:
+        labels.append(args[2])
 elif args[:2] == ["issue", "edit"]:
     issue = data["issues"][args[2]]
+    known = set(data.get("labels", DEFAULT_LABELS))
+    for name in option("--remove-label") + option("--add-label"):
+        if name not in known:
+            print(f"label '{name}' not found", file=sys.stderr)
+            sys.exit(1)
     issue["labels"] = sorted(set(issue.get("labels", [])) - set(option("--remove-label")) | set(option("--add-label")))
 elif args[0] == "api":
     number = args[2].split("/")[-2]
@@ -313,6 +323,18 @@ class FlowTest(ForemanTest):
         self.issues.write_text(json.dumps({**data, "prs": [{"number": 5, "headRefOid": head}]}))
         self.foreman("cleanup", 1)
         self.assertNotIn("feat/1", self.git("branch", "--list"))
+
+    def test_merged_issue_has_only_merged_when_a_state_label_is_missing(self):
+        self.plan_issues(body("good", 2))
+        data = json.loads(self.issues.read_text())
+        data["labels"] = ["in-progress", "merged", "work-breakdown"]
+        self.issues.write_text(json.dumps(data))
+
+        self.run_worker()
+        self.assertEqual(self.labels(2), ["in-progress"])
+        self.foreman("merge", 1, 2)
+
+        self.assertEqual(self.labels(2), ["merged"])
 
     def test_reviews_only_with_a_read_only_worker_and_reports_the_file(self):
         self.plan_issues(body("good", 2))
