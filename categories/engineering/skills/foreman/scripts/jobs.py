@@ -117,8 +117,12 @@ def task_status(text, tasks):
     return [task for task in tasks if task["n"] not in done]
 
 
-def handoff_prompt(original, cwd, progress, tasks_left=()):
-    commits = git("log", "--oneline", "-20", cwd=cwd, check=False)
+def handoff_prompt(original, cwd, progress, tasks_left=(), parent=None):
+    commits = ""
+    if parent is not None:
+        feature = feature_branch(parent, cwd)
+        if feature and (base := git("merge-base", feature, "HEAD", cwd=cwd, check=False)):
+            commits = git("log", "--oneline", f"{base}..HEAD", cwd=cwd, check=False)
     status = git("status", "--short", cwd=cwd, check=False)
     diff = git("diff", "--stat", cwd=cwd, check=False)
     staged = git("diff", "--stat", "--cached", cwd=cwd, check=False)
@@ -183,7 +187,7 @@ def supervise(job_path):
                     kill(worker)
                     break
             kill_leftovers(worker)
-            read_new(job["log"], offset, progress)
+            offset = read_new(job["log"], offset, progress)
             total_tokens += progress.tokens or 0
             total_seconds += int(time.monotonic() - started)
             tasks_left = []
@@ -205,7 +209,8 @@ def supervise(job_path):
                 else:
                     handoffs += 1
                     clear_index_lock(job["cwd"])
-                    prompt = handoff_prompt(job.get("prompt", ""), job["cwd"], progress, tasks_left)
+                    prompt = handoff_prompt(job.get("prompt", ""), job["cwd"], progress, tasks_left,
+                                            job.get("parent"))
                     job["handoffs"] = handoffs
                     job["seconds_offset"] = total_seconds
                     job["worker_started_wall"] = time.time()
@@ -264,11 +269,12 @@ def stop(job):
     raise Fail(f"the worker of #{job['issue']} did not stop")
 
 
-def feature_branch(parent):
+def feature_branch(parent, cwd=None):
     """The parent's feature branch, or None. A remote one is found in a fresh clone."""
-    names = git("for-each-ref", "--format=%(refname:short)", f"refs/heads/feat/{parent}-*", cwd=repo_root())
+    cwd = cwd or repo_root()
+    names = git("for-each-ref", "--format=%(refname:short)", f"refs/heads/feat/{parent}-*", cwd=cwd)
     if names:
         return names.split("\n")[0]
     remote = git("for-each-ref", "--format=%(refname:lstrip=3)", f"refs/remotes/origin/feat/{parent}-*",
-                 cwd=repo_root())
+                 cwd=cwd)
     return remote.split("\n")[0] or None
