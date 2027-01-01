@@ -288,13 +288,50 @@ def ask_opencode(prompt, folder, seconds, model):
     raise CountError("no token count in the reply")
 
 
+def ask_copilot(prompt, folder, seconds):
+    """The input tokens GitHub Copilot reports, with no tools, instructions or built-in servers."""
+    handle, usage = tempfile.mkstemp(suffix=".json", dir=folder)
+    os.close(handle)
+    command = [
+        "copilot", "--available-tools=", "--no-custom-instructions", "--disable-builtin-mcps",
+        "--no-ask-user", "--output-format", "json", "--usage-output-file", usage,
+    ]
+    result = answer(command, prompt, folder, seconds)
+    for line in result.stdout.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(event, dict) and event.get("type") == "session.error":
+            data = event.get("data")
+            message = data.get("message") if isinstance(data, dict) else None
+            raise CountError(short(message or exit_reason(result)))
+    if result.returncode:
+        raise CountError(exit_reason(result))
+    try:
+        reply = json.loads(Path(usage).read_text("utf-8"))
+        models = reply["agentMetrics"]["main"]["modelMetrics"].values()
+        # `inputTokens` includes what was read from and written to the cache.
+        count = sum(model["usage"]["inputTokens"] for model in models)
+    except (OSError, ValueError, AttributeError, KeyError, TypeError):
+        raise CountError("no token count in the reply")
+    if not count:
+        raise CountError("no token count in the reply")
+    return count
+
+
 # Name, how to ask, and how many at once: a local model answers one at a time.
-AGENTS = {"claude": ("Claude Code", ask_claude, 4), "opencode": ("OpenCode", ask_opencode, 1)}
+AGENTS = {
+    "claude": ("Claude Code", ask_claude, 4),
+    "opencode": ("OpenCode", ask_opencode, 1),
+    "copilot": ("GitHub Copilot", ask_copilot, 4),
+}
 
 
 def session_agent():
     """The agent whose session this runs in, or None."""
-    for variable, agent in (("OPENCODE", "opencode"), ("CLAUDECODE", "claude")):
+    variables = (("OPENCODE", "opencode"), ("CLAUDECODE", "claude"), ("COPILOT_CLI", "copilot"))
+    for variable, agent in variables:
         if os.environ.get(variable):
             return agent
     return None
@@ -517,7 +554,7 @@ def size_line(name, ref, now, before_files, counts):
 def size_report(agent, seconds, model=None):
     """Every skill's token size, and its growth since `main`. There is no limit."""
     if not agent:
-        return "Token size: not counted. Run this in Claude Code or OpenCode, or pass --count."
+        return "Token size: not counted. Run this in Claude Code, OpenCode or Copilot CLI, or pass --count."
     if agent == "opencode" and not model:
         model = DEFAULT_MODEL
     ref = main_ref()
