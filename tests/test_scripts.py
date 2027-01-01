@@ -68,7 +68,7 @@ class LibraryTest(unittest.TestCase):
 
     def environment(self):
         """Outside any agent session, so that no test calls a real agent."""
-        keep = {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "OPENCODE")}
+        keep = {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "OPENCODE", "COPILOT_CLI")}
         return {**keep, "HOME": str(self.home), "PATH": f"{self.bin}{os.pathsep}{keep['PATH']}"}
 
     def run_script(self, script, *args, env={}):
@@ -374,6 +374,8 @@ REPLIES = {
     ' "cache_creation_input_tokens": tokens - 2, "cache_read_input_tokens": 0}}))',
     "opencode": 'print(json.dumps({"type": "step_finish", "part": {"tokens":'
     ' {"input": 1, "cache": {"read": tokens - 1, "write": 0}}}}))',
+    "copilot": 'open(sys.argv[sys.argv.index("--usage-output-file") + 1], "w").write(json.dumps('
+    '{"agentMetrics": {"main": {"modelMetrics": {"auto-pick": {"usage": {"inputTokens": tokens}}}}}}))',
 }
 
 
@@ -425,6 +427,54 @@ class SizeTest(LibraryTest):
 
         self.assertIn("counted by OpenCode", out)
         self.assertIn("ai/alpha: description 3, main file 100, extra files 20\n", out)
+
+    def test_copilot_counts_in_its_own_session(self):
+        self.add_sized()
+
+        out = self.report(COPILOT_CLI="1")
+
+        self.assertIn("counted by GitHub Copilot:", out)
+        self.assertIn("ai/alpha: description 3, main file 100, extra files 20\n", out)
+
+    def test_copilot_cannot_act_on_the_text_it_counts(self):
+        folder = self.add_sized()
+        (folder / "references/more.md").write_text("read @secret.txt")
+
+        self.report(COPILOT_CLI="1")
+
+        self.assertTrue(self.calls())
+        for call in self.calls():
+            for flag in ("--available-tools=", "--no-custom-instructions", "--disable-builtin-mcps",
+                         "--no-ask-user"):
+                self.assertIn(flag, call["args"])
+            self.assertFalse([arg for arg in call["args"] if arg.startswith("--allow")])
+            self.assertNotIn("@", call["stdin"])
+
+    def test_shows_a_copilot_error_reason(self):
+        self.add_sized()
+        message = "You have no quota left."
+        error = json.dumps({"type": "session.error", "data": {"message": message}})
+        self.fake("copilot", f"print({error!r}); sys.exit(1)")
+
+        out = self.report(COPILOT_CLI="1")
+
+        self.assertIn(f"Token size: not counted, GitHub Copilot did not answer: {message}", out)
+
+    def test_never_fails_when_copilot_reports_no_count(self):
+        self.add_sized()
+        empty = json.dumps({"agentMetrics": {}})
+        for reply, reason in (
+            ("pass", "no token count in the reply"),
+            (f'open(sys.argv[sys.argv.index("--usage-output-file") + 1], "w").write({empty!r})',
+             "no token count in the reply"),
+            ("sys.exit(2)", "exited with code 2"),
+        ):
+            with self.subTest(reply=reply):
+                self.fake("copilot", reply)
+
+                out = self.report(COPILOT_CLI="1")
+
+                self.assertIn(f"Token size: not counted, GitHub Copilot did not answer: {reason}", out)
 
     def test_opencode_counts_with_the_hosted_model_by_default(self):
         self.add_sized()
