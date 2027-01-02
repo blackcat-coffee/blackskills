@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 if sys.version_info < (3, 11):
@@ -447,6 +448,11 @@ def cmd_dispatch(args):
     print(table(parent))
 
 
+def mark_limit(job):
+    key = f"agent:{job['agent']}" if job["provider"] == "opencode" else f"provider:{job['provider']}"
+    routing.mark(key, "usage limit", hours=24 if job["provider"] == "opencode" else 5)
+
+
 def cmd_wait(args):
     parent, deadline = args.parent, time.monotonic() + args.timeout
     while True:
@@ -465,8 +471,7 @@ def cmd_wait(args):
     for job in ready:
         result = job["result"]
         if result["outcome"] == "limit":
-            key = f"agent:{job['agent']}" if job["provider"] == "opencode" else f"provider:{job['provider']}"
-            routing.mark(key, "usage limit", hours=24 if job["provider"] == "opencode" else 5)
+            mark_limit(job)
         name = f"#{job['issue']}" if isinstance(job["issue"], int) else job["issue"]
         print(f"{name} {result['outcome']} ({job['agent']}) {result['detail']}".rstrip())
         if result.get("final") and (result["outcome"] == "blocked" or not isinstance(job["issue"], int)):
@@ -538,10 +543,14 @@ def mark_seen(parent, number):
             jobs.write_json(job["path"], {**jobs.read_json(job["path"]), "seen": True})
 
 
+def failed_attempts(parent, number):
+    """How many attempts each worker has failed on this issue."""
+    return Counter(j["agent"] for j in jobs.jobs(parent) if j["issue"] == number and j.get("counted"))
+
+
 def spent_workers(cfg, parent, number):
     """The workers that used up their attempts on this issue."""
-    counted = [j["agent"] for j in jobs.jobs(parent) if j["issue"] == number and j.get("counted")]
-    return [agent for agent in set(counted) if counted.count(agent) >= cfg["limits"]["max_attempts"]]
+    return [a for a, n in failed_attempts(parent, number).items() if n >= cfg["limits"]["max_attempts"]]
 
 
 def cmd_merge(args):
@@ -583,6 +592,9 @@ def cmd_fail(args):
     drop_worktree(worktree_path(f"issue-{number}"), issue_branch(parent, number))
     issue = view_issue(number)
     if outcome == "limit":
+        if not job.get("seen"):
+            mark_limit(job)
+        mark_seen(parent, number)
         found, _ = routing.rank(cfg, job["tier"], issue["sensitive"], spent_workers(cfg, parent, number),
                                 no_trial=True)
         print(f"switch {found[0][0]}" if found
@@ -595,8 +607,7 @@ def cmd_fail(args):
     if not args.impossible:
         record(parent, number, "failed", job)
     jobs.write_json(job["path"], {**jobs.read_json(job["path"]), "counted": True})
-    attempts = sum(1 for j in jobs.jobs(parent)
-                   if j["issue"] == number and j["agent"] == job["agent"] and j.get("counted"))
+    attempts = failed_attempts(parent, number)[job["agent"]]
     verdict, agent = ("give-up", "") if args.impossible else routing.next_worker(
         cfg, job["agent"], job["tier"], attempts, issue["sensitive"], spent_workers(cfg, parent, number))
     if verdict == "give-up":

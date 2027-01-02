@@ -1291,6 +1291,27 @@ class ReportedFaultTest(ForemanTest):
 
         self.assertIn("no worker is running", self.foreman("wait", 1, "--timeout", 5, code=3))
 
+    def test_a_limit_handled_by_fail_is_marked_and_not_reported_again(self):
+        self.plan_issues(body("limit", 2))
+        self.foreman("start", 1)
+        self.foreman("dispatch", 1, 2)
+        deadline = time.monotonic() + 30
+        while not list((self.root / ".cache/foreman/runs").rglob("*.result.json")):
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.1)
+
+        self.foreman("fail", 1, 2)
+
+        self.assertIn("provider:claude", self.foreman("limits", "list"))
+        self.assertIn("no worker is running", self.foreman("wait", 1, "--timeout", 5, code=3))
+
+    def test_blocked_on_nothing_is_not_a_block(self):
+        import jobs
+
+        self.assertIsNone(jobs.blocked_on("Blocked: none."))
+        self.assertIsNone(jobs.blocked_on("blocked: nothing"))
+        self.assertEqual(jobs.blocked_on("done\nblocked: src/a.py"), "src/a.py")
+
     def test_a_copilot_tool_with_string_arguments_is_read(self):
         import agents
 

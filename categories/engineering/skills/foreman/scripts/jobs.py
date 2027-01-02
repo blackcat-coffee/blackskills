@@ -164,7 +164,9 @@ def supervise(job_path):
 def blocked_on(text):
     """The files a worker says it cannot finish without, or None."""
     found = re.findall(r"(?mi)^blocked:\s*(\S.*?)\s*$", text or "")
-    return found[-1] if found else None
+    if not found or re.match(r"(?i)(none|nothing|no|n/a)\b", found[-1]):
+        return None
+    return found[-1]
 
 
 def watch(job_path, job, workers):

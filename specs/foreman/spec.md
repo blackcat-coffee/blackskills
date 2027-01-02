@@ -1,6 +1,6 @@
 # Spec: foreman
 
-Runs cheaper coding agents on the sub-issues of one or more parents and opens a PR per parent. Source: issue #34 and the Builder's interview of 2026-12-27; faults reported in #98. [work-breakdown](../work-breakdown/spec.md) makes its issues. It replaces `foreman` in the old repository, which stays until this one has run a real feature.
+Runs cheaper coding agents on the sub-issues of one or more parents and opens a PR per parent. Source: issue #34 and the Builder's interview of 2026-12-27; faults reported in [#98](https://github.com/blackcat-coffee/blackskills/issues/98). [work-breakdown](../work-breakdown/spec.md) makes its issues. It replaces `foreman` in the old repository, which stays until this one has run a real feature.
 
 ## Goal
 
@@ -15,8 +15,8 @@ A finished, reviewed PR with little of the session's context and no babysitting.
 - Workers may edit their worktree, delete and move files with `git rm` and `git mv` (without them a worker could only empty a file, seen in a real run), run their test and commit. No push, no GitHub login, none of the user's instructions or skills. The test runs as `./.foreman-test.sh`, because a command with a pipe never matches an allow-list (seen in a real run). It is run by its path: Copilot matches `bash …` by `bash` alone, so it refused `bash .foreman-test.sh`, and allowing `bash` would allow any command (seen on 1.0.129, [#98](https://github.com/blackcat-coffee/blackskills/issues/98)). The git identity is passed in, because an empty home hides it (seen).
 - The command checks files, commit and test, then merges and runs the full tests; a failing merge is undone.
 - A worker that cannot pass without a file outside `## Files` writes `blocked: <paths>`. The outcome is `blocked`: no handoff, automatic retry or failure mark, and the user decides whether to add the files, because widening a worker's scope is theirs to decide. As with a retry, the blocked attempt's work is thrown away ([#98](https://github.com/blackcat-coffee/blackskills/issues/98)).
-- Listed files that git saw renamed are followed in the worker's prompt and the merge check, because file lists are written at planning time and siblings move files. Single files only; a renamed folder or a test command naming the old path still needs the user (#98).
-- A supervisor that crashes stops its worker, so nothing runs unwatched. After a usage limit or an escalation `fail` never suggests a worker that used up its attempts on that issue. `merge` runs in the background, one at a time, and a merged or dropped job is not reported by `wait` again (#98).
+- Listed files that git saw renamed are followed in the worker's prompt and the merge check, because file lists are written at planning time and siblings move files. Single files only; a renamed folder or a test command naming the old path still needs the user ([#98](https://github.com/blackcat-coffee/blackskills/issues/98)).
+- A supervisor that crashes stops its worker, so nothing runs unwatched. After a usage limit or an escalation `fail` never suggests a worker that used up its attempts on that issue. `merge` runs in the background, one at a time, and a merged or dropped job is not reported by `wait` again ([#98](https://github.com/blackcat-coffee/blackskills/issues/98)).
 - A sub-issue that fails for good: finish the independent ones, stop and ask, no PR.
 - No cap on sub-issues. `max_parallel` 3 and `max_paid` 1 by default.
 - A blocked parent is not started.
@@ -27,7 +27,7 @@ A finished, reviewed PR with little of the session's context and no babysitting.
 - Config in `~/.config/foreman/workers.toml`, a repo's `workers.toml` overrides it. The model catalog ships with the skill; the worker history carries over from the old skill.
 - OpenCode models are checked once per run against `opencode models`. A model whose id is not listed is gone: `route`, the switch after a usage limit and escalation skip it and say `<name>: <model> is no longer offered`. `dispatch` given a gone worker starts the next suitable unpaid worker from `rank` for the issue's tier and sensitivity with no trial, says which worker was gone and which it uses, and records nothing against the gone one. If only paid workers fit or none do, `dispatch` starts nothing and names the gone model and the paid choices so the user can pass `--agent`. `resolve` and `review` given a gone worker start nothing and fail with `<name> uses <model>, which is no longer offered`. If the list cannot be read (missing CLI, non-zero exit, timeout or empty output), no model is gone and everything works as before.
 - Token and time report covers workers, not the session itself.
-- Copilot was built from its documentation. Its allow rules and event shapes were first checked in a real run on 1.0.129 (#98); a whole run through `foreman` has not been repeated since.
+- Copilot was built from its documentation. Its allow rules and event shapes were first checked in a real run on 1.0.129 ([#98](https://github.com/blackcat-coffee/blackskills/issues/98)); a whole run through `foreman` has not been repeated since.
 - Only the user starts it, because it pushes and opens PRs.
 - After a reported merge it runs `next-up` where there is a roadmap, so the finished item is ticked and the next one proposed ([#64](https://github.com/blackcat-coffee/blackskills/issues/64)). Not when the PR opens: an unmerged item is not done and may be rejected. A normal run, not a tick-only mode; once for merges reported together; never in a queue's sub-agent, which cannot ask.
 
