@@ -147,7 +147,27 @@ def handoff_prompt(original, cwd, progress, tasks_left=(), parent=None):
 
 
 def supervise(job_path):
-    job = read_json(job_path)
+    """Run a job. If the supervisor itself fails, its worker must not carry on unwatched."""
+    job, workers = read_json(job_path), []
+    try:
+        watch(job_path, job, workers)
+    except Exception as error:
+        if workers:
+            kill(workers[-1])
+            kill_leftovers(workers[-1])
+        write_json(job["result_file"], {
+            "outcome": "failed", "detail": f"the supervisor crashed: {type(error).__name__}: {error}"[:200],
+            "seconds": int(time.time() - job["started"]), "tokens": None, "last": ""})
+        raise
+
+
+def blocked_on(text):
+    """The files a worker says it cannot finish without, or None."""
+    found = re.findall(r"(?mi)^blocked:\s*(\S.*?)\s*$", text or "")
+    return found[-1] if found else None
+
+
+def watch(job_path, job, workers):
     provider = job["provider"]
     total_tokens = 0
     total_seconds = 0
@@ -170,6 +190,7 @@ def supervise(job_path):
             try:
                 worker = subprocess.Popen(command, cwd=job["cwd"], env=env, stdin=subprocess.DEVNULL,
                                           stdout=log, stderr=errors, start_new_session=True)
+                workers.append(worker)
             except OSError as error:
                 write_json(job["result_file"], {"outcome": "failed", "detail": str(error),
                                                 "seconds": total_seconds, "tokens": total_tokens or None,
@@ -211,6 +232,8 @@ def supervise(job_path):
                     detail = progress.error or stderr.strip()[-200:] or f"exit {worker.returncode}"
                     if limit := agents.limit_in(progress, stderr):
                         verdict, detail = "limit", limit
+                elif files := blocked_on(progress.text):
+                    verdict, detail = "blocked", f"needs {files}"
                 elif tasks_left:
                     verdict, detail = "handoff", ""
             if verdict == "handoff":
@@ -233,7 +256,7 @@ def supervise(job_path):
         text_file = job["result_file"].replace(".result.json", ".final.md")
         Path(text_file).write_text(text)
     write_json(job["result_file"], {
-        "outcome": verdict, "detail": " ".join(detail.split())[:200], "tokens": total_tokens or None,
+        "outcome": verdict, "detail": " ".join(detail.split())[:500], "tokens": total_tokens or None,
         "model": progress.model, "seconds": total_seconds, "last": progress.last,
         "final": text_file, "handoffs": handoffs, "tasks_left": tasks_left})
 
@@ -278,6 +301,27 @@ def stop(job):
             return
         time.sleep(0.1)
     raise Fail(f"the worker of #{job['issue']} did not stop")
+
+
+def renamed(paths, branch):
+    """Where the listed files that are gone from `branch` were moved to, as {old: new}."""
+    root, moves = repo_root(), {}
+    for path in paths:
+        now, seen = path, set()
+        while now not in seen and not git("ls-tree", "--name-only", branch, "--", now, cwd=root):
+            seen.add(now)
+            gone = git("log", "-1", "--format=%H", "--no-renames", "--diff-filter=D", branch, "--", now, cwd=root)
+            if not gone:
+                break
+            changes = git("diff-tree", "-r", "-M", "-z", "--name-status", "--diff-filter=R", f"{gone}^", gone,
+                          cwd=root).split("\0")
+            to = next((new for old, new in zip(changes[1::3], changes[2::3]) if old == now), None)
+            if not to:
+                break
+            now = to
+        if now != path and git("ls-tree", "--name-only", branch, "--", now, cwd=root):
+            moves[path] = now
+    return moves
 
 
 def feature_branch(parent, cwd=None):

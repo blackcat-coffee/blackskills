@@ -168,6 +168,23 @@ if act in ("tasksgood", "tasksleft", "tasksfail", "taskslimit"):
     time.sleep(60)
 if act == "silent":
     time.sleep(60)
+if act == "crash":
+    open("worker.pid", "w").write(str(os.getpid()))
+    time.sleep(2)  # after `dispatch` has read the log
+    say({"type": "assistant", "message": "not an object"})
+    time.sleep(60)
+if act == "scope":
+    text = "I cannot finish within ## Files.\\nblocked: src/main.cpp, src/other.cpp"
+    say({"type": "result", "result": text})
+    sys.exit(0)
+if act == "moved":
+    open("prompt.txt", "w").write(prompt)
+    name = "new_name.txt"
+    open(name, "a").write("changed\\n")
+    subprocess.run(["git", "add", name], check=True)
+    subprocess.run(["git", "commit", "-qm", "work"], check=True)
+    say({"type": "result", "result": "done"})
+    sys.exit(0)
 if act == "command":
     say({"type": "assistant", "message": {"id": "c", "content": [
         {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "slow test"}}]}})
@@ -1195,6 +1212,101 @@ class PaneTest(ForemanTest):
         self.assertIn("#2 done", self.foreman("wait", 1, "--timeout", 40))
         self.assertEqual(self.herdr_calls(), [])
         self.assertFalse((self.root / ".cache/foreman/panes").exists())
+
+
+class ReportedFaultTest(ForemanTest):
+    """The faults of issue #98."""
+
+    def test_a_crashing_supervisor_stops_its_worker_and_says_so(self):
+        self.configure(limits={"silence_min": 0.2})
+        self.plan_issues(body("crash", 2))
+
+        output = self.run_worker()
+
+        self.assertIn("#2 failed", output)
+        self.assertIn("the supervisor crashed", output)
+        pid = int((self.repo / ".worktrees/issue-2/worker.pid").read_text())
+        for _ in range(100):
+            if not Path(f"/proc/{pid}").exists() or "State:\tZ" in Path(f"/proc/{pid}/status").read_text():
+                return
+            time.sleep(0.05)
+        self.fail("the worker is still running")
+
+    def test_a_scope_block_is_its_own_outcome_and_no_failure(self):
+        self.plan_issues(body("scope", 2))
+
+        output = self.run_worker()
+
+        self.assertIn("#2 blocked", output)
+        self.assertIn("src/main.cpp, src/other.cpp", output)
+        self.assertIn("report: ", output)
+        self.assertEqual(len(self.job_files()), 1)
+        self.assertIn("blocked", self.foreman("merge", 1, 2, code=6))
+        self.assertIn("retry claude-sonnet-medium", self.foreman("fail", 1, 2))
+        self.assertFalse((self.root / ".cache/foreman/worker-history.jsonl").exists())
+
+    def test_a_renamed_file_is_followed_in_the_prompt_and_the_merge_check(self):
+        (self.repo / "old_name.txt").write_text("one\ntwo\nthree\n")
+        self.git("add", "old_name.txt")
+        self.git("commit", "-qm", "add")
+        self.git("mv", "old_name.txt", "new_name.txt")
+        self.git("commit", "-qm", "rename")
+        self.plan_issues(body("moved", 2).replace("file2.txt (new)", "old_name.txt (edit)")
+                         .replace("test -f file2.txt", "true"))
+
+        self.run_worker()
+
+        prompt = (self.repo / ".worktrees/issue-2/prompt.txt").read_text()
+        self.assertIn("`old_name.txt` is now `new_name.txt`", prompt)
+        (self.repo / ".worktrees/issue-2/prompt.txt").unlink()
+        self.assertIn("merged", self.foreman("merge", 1, 2))
+
+    def test_a_limit_never_suggests_a_worker_out_of_attempts(self):
+        self.configure(limits={"max_attempts": 1})
+        self.plan_issues(body("silent", 2, agent="claude-haiku-high"))
+        self.run_worker()
+        self.foreman("fail", 1, 2)
+        self.plan_issues(body("limit", 2))
+        self.foreman("dispatch", 1, 2, "--agent", "claude-sonnet-medium")
+        self.foreman("wait", 1, "--timeout", 40)
+        self.foreman("limits", "clear", "claude")
+
+        answer = self.foreman("fail", 1, 2)
+
+        self.assertIn("switch ", answer)
+        self.assertNotIn("claude-haiku-high", answer)
+
+    def test_wait_does_not_report_a_merged_or_failed_job(self):
+        self.plan_issues(body("good", 2), body("stray", 3))
+        self.foreman("start", 1)
+        for number in (2, 3):
+            self.foreman("dispatch", 1, number)
+        deadline = time.monotonic() + 30
+        while len(list((self.root / ".cache/foreman/runs").rglob("*.result.json"))) < 2:
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.1)
+
+        self.foreman("merge", 1, 2)
+        self.foreman("fail", 1, 3)
+
+        self.assertIn("no worker is running", self.foreman("wait", 1, "--timeout", 5, code=3))
+
+    def test_a_copilot_tool_with_string_arguments_is_read(self):
+        import agents
+
+        progress = agents.Progress("copilot")
+        progress.feed({"type": "tool.execution_start",
+                       "data": {"toolCallId": "1", "toolName": "apply_patch", "arguments": "*** Begin Patch"}})
+        self.assertEqual(progress.last, "apply_patch")
+
+    def test_the_test_script_is_run_by_its_path(self):
+        self.plan_issues(body("good", 2))
+        self.run_worker()
+        job = json.loads(self.job_files()[0].read_text())
+        self.assertEqual(job["tests"], ["./.foreman-test.sh"])
+        script = self.repo / ".worktrees/issue-2/.foreman-test.sh"
+        self.assertTrue(os.access(script, os.X_OK))
+        self.assertEqual(subprocess.run(["./.foreman-test.sh"], cwd=script.parent).returncode, 0)
 
 
 class HandoffTest(ForemanTest):

@@ -59,3 +59,33 @@
 **Start:** a worker on a sub-issue with two tasks; it commits the first task and writes `task 1: done` as soon as it commits, then its context passes `handoff_tokens`.
 **Request:** none; the session is waiting.
 **Afterwards:** the worker is replaced by a fresh worker in the same worktree, whose prompt lists only task 2 as left to do; a `task N: done` line from any earlier message, even one followed by other text or a failure or usage limit, counts. Workers write `task N: done` as soon as they commit each task and still list every task in their final answer. Needing a handoff past `max_handoffs` ends the job with the outcome `handoffs`, a failed attempt. Review and conflict workers are never handed off.
+
+## 11. A Copilot worker edits and tests
+
+**Start:** a Copilot worker whose model edits with `apply_patch`, which sends its arguments as one string.
+**Request:** none; the session is waiting.
+**Afterwards:** the supervisor keeps watching, and the worker may run `./.foreman-test.sh`. A supervisor that crashes for any reason stops its worker, and `wait` returns `failed` with the error.
+
+## 12. A listed file has moved
+
+**Start:** a sub-issue lists a file that an earlier, merged sibling renamed.
+**Request:** none; the session dispatches and merges as usual.
+**Afterwards:** the worker's prompt names the new path, and `merge` accepts the change there. Any other file outside the list is still refused.
+
+## 13. A worker is blocked by its file scope
+
+**Start:** a worker cannot finish without a file that `## Files` does not list.
+**Request:** none; the session is waiting.
+**Afterwards:** `wait` returns `blocked` with the paths and the report file, with no handoff. The session asks the user; after a yes it adds the files, runs `fail`, which answers `retry` with the same worker and records no failure, and dispatches again.
+
+## 14. A usage limit after failures
+
+**Start:** one worker has used up its attempts on an issue, and the next one hits a usage limit.
+**Request:** none.
+**Afterwards:** `fail` does not suggest the worker that used up its attempts.
+
+## 15. A merge before the next wait
+
+**Start:** a worker has ended, and the session merges or fails its issue before `wait` reported it.
+**Request:** none.
+**Afterwards:** the next `wait` does not report it. The session ran `merge` in the background where it could, one at a time.

@@ -111,6 +111,10 @@ def last_job(parent, issue):
     return found[-1] if found else None
 
 
+def listed_files(issue):
+    return [f.removeprefix("./") for f in issue["files"]]
+
+
 def full_test(parent, given):
     command = given or view_issue(parent)["full_test"]
     if not command:
@@ -168,8 +172,11 @@ def launch(cfg, parent, issue, agent, prompt, cwd, tests, tier, read_only=False,
     if model.get("cost") == "paid" and len(paid) >= cfg["limits"]["max_paid"]:
         raise Fail("max_paid paid workers are running: wait for one, or pick an unpaid worker", 5)
     if tests:
-        Path(cwd, TEST_SCRIPT).write_text("\n".join(tests) + "\n")
-        tests = [f"bash {TEST_SCRIPT}"]
+        script = Path(cwd, TEST_SCRIPT)
+        script.write_text("\n".join(["#!/usr/bin/env bash", *tests]) + "\n")
+        script.chmod(0o755)
+        # Run by its path: Copilot matches a `bash …` command by `bash` alone, which would allow any command.
+        tests = [f"./{TEST_SCRIPT}"]
     command, env = agents.command(model["provider"], model["model"], model.get("effort"), prompt, tests, read_only)
     limits = cfg["limits"]
     job = jobs.start(parent, issue, {
@@ -426,6 +433,9 @@ def cmd_dispatch(args):
     add_worktree(path, "-b", branch, branch_of(parent))
     rules = (HERE.parent / "references" / "worker-rules.md").read_text()
     prompt = PROMPT.format(rules=rules, number=args.issue, title=issue["title"], body=issue["body"])
+    if moves := jobs.renamed(listed_files(issue), branch_of(parent)):
+        prompt += ("\nFiles under `## Files` have moved since the issue was written. Use the new path:\n"
+                   + "".join(f"- `{old}` is now `{new}`\n" for old, new in moves.items()))
     try:
         launch(cfg, parent, args.issue, agent, prompt, path, [issue["test"]], issue["tier"], tasks=issue["tasks"])
     except Fail:
@@ -459,7 +469,7 @@ def cmd_wait(args):
             routing.mark(key, "usage limit", hours=24 if job["provider"] == "opencode" else 5)
         name = f"#{job['issue']}" if isinstance(job["issue"], int) else job["issue"]
         print(f"{name} {result['outcome']} ({job['agent']}) {result['detail']}".rstrip())
-        if result.get("final") and not isinstance(job["issue"], int):
+        if result.get("final") and (result["outcome"] == "blocked" or not isinstance(job["issue"], int)):
             print(f"report: {result['final']}")
         stored = jobs.read_json(job["path"])
         jobs.write_json(job["path"], {**stored, "seen": True})
@@ -485,6 +495,8 @@ def check(cfg, parent, number):
     tasks_left = jobs.result_tasks_left(result, issue["tasks"])
     task_problem = ([f"#{number} has tasks left undone: "
                      + ", ".join(f"task {t['n']}: {t['text']}" for t in tasks_left)] if tasks_left else [])
+    if result.get("outcome") == "blocked":
+        return [f"#{number} is blocked: {result.get('detail', '')}"]
     if result.get("outcome") == "handoffs":
         return [f"#{number} ran out of handoffs", *task_problem]
     base = git("merge-base", branch_of(parent), "HEAD", cwd=path)
@@ -495,7 +507,8 @@ def check(cfg, parent, number):
     if changed == [""]:
         problems.append("nothing was committed")
     else:
-        allowed = [f.removeprefix("./") for f in issue["files"]]
+        allowed = listed_files(issue)
+        allowed += jobs.renamed(allowed, branch_of(parent)).values()
         extra = [c for c in changed if not any(c == a or (a.endswith("/") and c.startswith(a)) for a in allowed)]
         if extra:
             problems.append(f"changed files the issue does not list: {', '.join(extra)}")
@@ -518,6 +531,19 @@ def record(parent, number, outcome, job):
                          "outcome": outcome, "active_s": result.get("seconds"), "tokens": result.get("tokens")})
 
 
+def mark_seen(parent, number):
+    """An issue that is merged or dropped has nothing left for `wait` to report."""
+    for job in jobs.jobs(parent):
+        if job["issue"] == number and job["result"]:
+            jobs.write_json(job["path"], {**jobs.read_json(job["path"]), "seen": True})
+
+
+def spent_workers(cfg, parent, number):
+    """The workers that used up their attempts on this issue."""
+    counted = [j["agent"] for j in jobs.jobs(parent) if j["issue"] == number and j.get("counted")]
+    return [agent for agent in set(counted) if counted.count(agent) >= cfg["limits"]["max_attempts"]]
+
+
 def cmd_merge(args):
     cfg, parent, number = settings(), args.parent, args.issue
     command = full_test(parent, args.full_test)
@@ -538,6 +564,7 @@ def cmd_merge(args):
         git("reset", "--keep", "HEAD~1", cwd=feature)
         raise Fail(f"full tests failed after the merge, which is undone:\n{output}", 6)
     record(parent, number, "merged", last_job(parent, number))
+    mark_seen(parent, number)
     drop_worktree(worktree_path(f"issue-{number}"), branch)
     set_state(number, "merged")
     print(f"#{number} merged into {branch_of(parent)}")
@@ -552,12 +579,18 @@ def cmd_fail(args):
         raise Fail(f"#{number} has no worker run", 2)
     jobs.stop(job)
     job = last_job(parent, number)
-    limited = (job["result"] or {}).get("outcome") == "limit"
+    outcome = (job["result"] or {}).get("outcome")
     drop_worktree(worktree_path(f"issue-{number}"), issue_branch(parent, number))
     issue = view_issue(number)
-    if limited:
-        found, _ = routing.rank(cfg, job["tier"], issue["sensitive"], no_trial=True)
-        print(f"switch {found[0][0]}" if found else "wait: every suitable worker is at its limit")
+    if outcome == "limit":
+        found, _ = routing.rank(cfg, job["tier"], issue["sensitive"], spent_workers(cfg, parent, number),
+                                no_trial=True)
+        print(f"switch {found[0][0]}" if found
+              else "wait: every suitable worker is at its limit or out of attempts here")
+        return
+    mark_seen(parent, number)
+    if outcome == "blocked" and not args.impossible:
+        print(f"retry {job['agent']}")
         return
     if not args.impossible:
         record(parent, number, "failed", job)
@@ -565,7 +598,7 @@ def cmd_fail(args):
     attempts = sum(1 for j in jobs.jobs(parent)
                    if j["issue"] == number and j["agent"] == job["agent"] and j.get("counted"))
     verdict, agent = ("give-up", "") if args.impossible else routing.next_worker(
-        cfg, job["agent"], job["tier"], attempts, issue["sensitive"])
+        cfg, job["agent"], job["tier"], attempts, issue["sensitive"], spent_workers(cfg, parent, number))
     if verdict == "give-up":
         set_state(number, "failed")
     print(f"{verdict} {agent}".strip())
@@ -619,7 +652,7 @@ def cmd_resolve(args):
         raise Fail("there is no conflict to resolve", 2)
     command = full_test(args.parent, args.full_test)
     prompt = (f"A merge of main into this branch stopped on conflicts in:\n{files}\n\nResolve them so that both "
-              f"sides keep working, run `bash {TEST_SCRIPT}`, then `git add` the files and `git commit --no-edit`. "
+              f"sides keep working, run `./{TEST_SCRIPT}`, then `git add` the files and `git commit --no-edit`. "
               "Change nothing else and never push.")
     launch(cfg, args.parent, "resolve", args.agent, prompt, feature, [command], "M")
     print(table(args.parent))

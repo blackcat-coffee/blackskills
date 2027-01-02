@@ -3,7 +3,7 @@ name: foreman
 description: Run cheaper coding agents on the sub-issues of one or more parent GitHub issues, merge their work and open a PR per parent.
 disable-model-invocation: true
 metadata:
-  version: "1.6.0"
+  version: "1.7.0"
 ---
 
 # Foreman
@@ -41,7 +41,7 @@ Done when: `plan` shows nothing missing.
 1. `$F start <parent>`.
 2. `$F dispatch <parent> <issue>` for every unblocked issue until it reports the limit (exit 5). If the planned agent is busy, take another from `route --busy`, without paying for one unless no unpaid one is as suitable. A paid worker the user has not seen in a plan needs their yes. If `dispatch` switches away from a gone model, tell the user which worker was gone and which one it uses.
 3. `$F wait <parent>`, in the background where you can. It returns as soon as a worker ends; on exit 4 run it again.
-4. `done`: `$F merge <parent> <issue>`. Anything else: see [failures](references/failures.md).
+4. `done`: `$F merge <parent> <issue>`, one at a time, in the background where you can: it runs the full tests. Anything else: see [failures](references/failures.md).
 5. Run `plan` again, so added sub-issues are picked up, and repeat from 2.
 6. When all are merged, follow [finishing](references/finish.md): merge main, review, one fix round, PR.
 
