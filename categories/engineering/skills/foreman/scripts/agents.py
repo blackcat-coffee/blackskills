@@ -228,7 +228,9 @@ class Progress:
         kind, data = event.get("type", ""), event.get("data") or {}
         if kind.startswith("tool.execution_start"):
             self.running.add(data.get("toolCallId"))
-            given = data.get("arguments") or {}
+            given = data.get("arguments")
+            if not isinstance(given, dict):  # `apply_patch` sends its patch as one string
+                given = {}
             self.act(data.get("toolName"), given.get("path") or given.get("command"))
         elif kind.startswith("tool.execution_complete"):
             self.running.discard(data.get("toolCallId"))

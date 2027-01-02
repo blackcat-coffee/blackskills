@@ -43,9 +43,21 @@ Edit its worktree, delete and move files with `git rm` and `git mv`, run its tes
 | --- | --- | --- |
 | Claude Code | An allow-list of tools and commands, safe mode | The test script can run anything, and the worker can edit it |
 | OpenCode | Permissions: everything denied except the list, nothing outside the folder | Same |
-| Copilot CLI | `--allow-tool` and `--deny-tool` | **Untested**, built from its documentation |
+| Copilot CLI | `--allow-tool` and `--deny-tool` | Same as Claude Code. Checked on Copilot CLI 1.0.129 |
 
 It is a guard rail, not a sandbox. `foreman` checks which files changed and runs the issue's own test before it merges.
+
+## Outcomes
+
+`wait` names how each worker ended.
+
+| Outcome | What it means |
+| --- | --- |
+| `done` | Ready to check and merge |
+| `blocked` | It needs a file the issue does not list; you decide whether to add it |
+| `failed`, `stalled`, `overtime`, `handoffs` | The attempt failed; `foreman` retries or picks a stronger worker |
+| `limit` | The provider's usage limit; `foreman` switches worker |
+| `stopped` | Stopped on request |
 
 ## Commands
 

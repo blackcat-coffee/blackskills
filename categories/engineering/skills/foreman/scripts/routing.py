@@ -148,13 +148,13 @@ def reviewers(cfg, sensitive=False, writers=(), lines=0, complex=False):
     return [(name, "also wrote code here" if wrote else "wrote none of the code") for wrote, name in sorted(found)]
 
 
-def next_worker(cfg, agent, tier, attempts, sensitive=False):
+def next_worker(cfg, agent, tier, attempts, sensitive=False, spent=()):
     """After a failed attempt: retry, the next stronger worker, or nothing."""
     if attempts < cfg["limits"]["max_attempts"]:
         return "retry", agent
     order = [n for n in cfg["escalation"] if n in cfg["models"]]
     after = order[order.index(agent) + 1:] if agent in order else order
-    suitable = dict(rank(cfg, tier, sensitive, no_trial=True)[0])
+    suitable = dict(rank(cfg, tier, sensitive, spent, no_trial=True)[0])
     for name in after:
         if name != agent and name in suitable:
             return "escalate", name
