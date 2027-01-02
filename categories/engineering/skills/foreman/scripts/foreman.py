@@ -24,6 +24,7 @@ from common import (HERE, TIERS, Fail, config, config_files, diff_lines, gh, git
 
 # A worker's shell is limited to a list of commands, which a test with a pipe never matches: it runs a script.
 TEST_SCRIPT = ".foreman-test.sh"
+QUICK_SCRIPT = ".foreman-quick-test.sh"
 
 PROMPT = """You are a worker. Do exactly the issue below, in the current folder: a git worktree made for you.
 Read the repository's agent instructions (AGENTS.md or CLAUDE.md) first, then follow these rules:
@@ -76,7 +77,7 @@ def feature_worktree(parent):
 def add_worktree(path, *args):
     root = repo_root()
     exclude = root / ".git" / "info" / "exclude"
-    for name, probe in ((".worktrees/", ".worktrees/x"), (TEST_SCRIPT, TEST_SCRIPT)):
+    for name, probe in ((".worktrees/", ".worktrees/x"), (TEST_SCRIPT, TEST_SCRIPT), (QUICK_SCRIPT, QUICK_SCRIPT)):
         if not git("check-ignore", probe, cwd=root, check=False):
             exclude.parent.mkdir(parents=True, exist_ok=True)
             with exclude.open("a") as handle:
@@ -163,7 +164,7 @@ def table(parent):
     return "\n".join("  ".join([*(str(row[i]).ljust(widths[i]) for i in range(7)), str(row[7])]) for row in rows)
 
 
-def launch(cfg, parent, issue, agent, prompt, cwd, tests, tier, read_only=False, tasks=()):
+def launch(cfg, parent, issue, agent, prompt, cwd, tests, tier, read_only=False, tasks=(), quick=None):
     model = model_of(cfg, agent)
     if agents.model_gone(model):
         raise Fail(f"{agent} uses {model['model']}, which is no longer offered", 2)
@@ -172,12 +173,15 @@ def launch(cfg, parent, issue, agent, prompt, cwd, tests, tier, read_only=False,
     paid = [j for j in jobs.running(parent) if j.get("paid")]
     if model.get("cost") == "paid" and len(paid) >= cfg["limits"]["max_paid"]:
         raise Fail("max_paid paid workers are running: wait for one, or pick an unpaid worker", 5)
-    if tests:
-        script = Path(cwd, TEST_SCRIPT)
-        script.write_text("\n".join(["#!/usr/bin/env bash", *tests]) + "\n")
+    scripts = [(TEST_SCRIPT, tests)] if tests else []
+    if quick:
+        scripts.append((QUICK_SCRIPT, [quick]))
+    for name, commands in scripts:
+        script = Path(cwd, name)
+        script.write_text("\n".join(["#!/usr/bin/env bash", *commands]) + "\n")
         script.chmod(0o755)
-        # Run by its path: Copilot matches a `bash …` command by `bash` alone, which would allow any command.
-        tests = [f"./{TEST_SCRIPT}"]
+    # Run by its path: Copilot matches a `bash …` command by `bash` alone, which would allow any command.
+    tests = [f"./{name}" for name, _ in scripts]
     command, env = agents.command(model["provider"], model["model"], model.get("effort"), prompt, tests, read_only)
     limits = cfg["limits"]
     job = jobs.start(parent, issue, {
@@ -438,7 +442,8 @@ def cmd_dispatch(args):
         prompt += ("\nFiles under `## Files` have moved since the issue was written. Use the new path:\n"
                    + "".join(f"- `{old}` is now `{new}`\n" for old, new in moves.items()))
     try:
-        launch(cfg, parent, args.issue, agent, prompt, path, [issue["test"]], issue["tier"], tasks=issue["tasks"])
+        launch(cfg, parent, args.issue, agent, prompt, path, [issue["test"]], issue["tier"], tasks=issue["tasks"],
+               quick=issue["quick_test"])
     except Fail:
         drop_worktree(path, branch)
         raise
@@ -488,8 +493,10 @@ def cmd_wait(args):
         raise Fail("", 3)
 
 
-def check(cfg, parent, number):
-    """What is wrong with a finished issue branch. An empty list means it can be merged."""
+def check(cfg, parent, number, full=None):
+    """What is wrong with a finished issue branch. An empty list means it can be merged.
+
+    `full` is the full test command a merge runs afterwards: an issue test that is the same is left to it."""
     issue, path = view_issue(number), worktree_path(f"issue-{number}")
     job = last_job(parent, number)
     if not path.is_dir() or not job:
@@ -517,9 +524,10 @@ def check(cfg, parent, number):
         extra = [c for c in changed if not any(c == a or (a.endswith("/") and c.startswith(a)) for a in allowed)]
         if extra:
             problems.append(f"changed files the issue does not list: {', '.join(extra)}")
-    passed, output = shell_test(issue["test"], path, cfg["limits"]["test_timeout_min"])
-    if not passed:
-        problems.append(f"test failed: {issue['test']}\n{output}")
+    if issue["test"] != full:
+        passed, output = shell_test(issue["test"], path, cfg["limits"]["test_timeout_min"])
+        if not passed:
+            problems.append(f"test failed: {issue['test']}\n{output}")
     return problems
 
 
@@ -556,7 +564,7 @@ def spent_workers(cfg, parent, number):
 def cmd_merge(args):
     cfg, parent, number = settings(), args.parent, args.issue
     command = full_test(parent, args.full_test)
-    if problems := check(cfg, parent, number):
+    if problems := check(cfg, parent, number, command):
         raise Fail("\n".join(problems), 6)
     issue, feature = view_issue(number), feature_worktree(parent)
     if git("status", "--porcelain", cwd=feature):

@@ -2,7 +2,7 @@
 name: work-breakdown
 description: Turns a request into a parent GitHub issue with small sub-issues that coding agents can build. Use when the user asks to break down, plan or slice work into issues, or to add sub-issues to a planned parent.
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
 ---
 
 # Work breakdown
@@ -42,6 +42,7 @@ Cut the work into sub-issues of about 20 minutes each. Give each:
 - **complex**: `yes` or `no`, always with a reason. `yes` when the logic needs careful review (subtle algorithms, state, security, concurrency); `no` for routine or mechanical code.
 - **agent**: the first line of `foreman.py route --tier T [--sensitive]`. A paid one says why. Add `--no-trial` after the first trial.
 - **tasks**: a numbered list, each something the worker can finish and commit.
+- **quick test**: where the tests can be filtered to what the sub-issue changes, the narrow command, for the worker to run while it works. Otherwise no section.
 - the files it changes, one test command, and what blocks it. Two sub-issues that change the same file block one another.
 
 Show one table: title, tier, sensitive, complex, agent and why, files, test, blocked by. Below it, name each open parent this work overlaps with or builds on: it becomes "blocked by". Above about 15 sub-issues, propose several parents; the user may decline. Create nothing until the user approves.

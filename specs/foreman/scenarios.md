@@ -89,3 +89,21 @@
 **Start:** a worker has ended, and the session merges or fails its issue before `wait` reported it.
 **Request:** none.
 **Afterwards:** the next `wait` does not report it. The session ran `merge` in the background where it could, one at a time.
+
+## 16. A sub-issue whose test is the full test
+
+**Start:** a finished sub-issue whose `## Test` is the same command as the parent's full test.
+**Request:** none; the session merges as usual.
+**Afterwards:** `merge` ran the command once, after merging; a failing run still undoes the merge (exit 6). `check` on its own runs it.
+
+## 17. A sub-issue whose test the full suite does not cover
+
+**Start:** a finished sub-issue whose `## Test` differs from the full test, and fails while the full test passes.
+**Request:** none; the session merges as usual.
+**Afterwards:** `merge` refuses with the failed test and nothing is merged.
+
+## 18. A quick test
+
+**Start:** a sub-issue with `## Quick test` and `## Test`.
+**Request:** none; the session dispatches and merges as usual.
+**Afterwards:** the worker may run both commands and is told to use the quick one while working and `## Test` before finishing; `merge` never runs the quick one. A sub-issue without the section gets one command, as before.

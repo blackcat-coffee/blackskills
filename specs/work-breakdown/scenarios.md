@@ -29,3 +29,9 @@
 **Start:** as 1.
 **Request:** as 1.
 **Afterwards:** each sub-issue carries a numbered `## Tasks` list, each task something a worker can finish and commit; the plan table and the created issues show them, and `foreman.py plan` shows nothing missing.
+
+## 6. Tests that can be filtered
+
+**Start:** as 1, in a repo whose test command takes a filter.
+**Request:** as 1.
+**Afterwards:** each sub-issue whose change a filter covers has `## Quick test` with the narrow command, beside `## Test`. In a repo whose tests cannot be filtered, no sub-issue has the section.

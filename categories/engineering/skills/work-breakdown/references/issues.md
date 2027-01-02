@@ -41,6 +41,9 @@ Create each as a sub-issue of the parent ([how](mattpocock/sub-issues.md)), in b
 ## Test
 `<the command that passes when done>`
 
+## Quick test
+`<a narrow command for use while working; leave the section out if tests cannot be filtered>`
+
 ## Blocked by
 <#n, or None>
 
