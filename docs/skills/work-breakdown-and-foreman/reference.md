@@ -37,7 +37,7 @@ The models themselves are in the skill's `scripts/models.toml`.
 
 ## What a worker may do
 
-Edit its worktree, delete and move files with `git rm` and `git mv`, run its test, commit. It gets no GitHub login, `git push` is refused, and your own instructions and skills are not loaded.
+Edit its worktree, delete and move files with `git rm` and `git mv`, run its tests, commit. It gets no GitHub login, `git push` is refused, and your own instructions and skills are not loaded.
 
 | CLI | How it is held to that | Gap |
 | --- | --- | --- |
@@ -45,7 +45,19 @@ Edit its worktree, delete and move files with `git rm` and `git mv`, run its tes
 | OpenCode | Permissions: everything denied except the list, nothing outside the folder | Same |
 | Copilot CLI | `--allow-tool` and `--deny-tool` | Same as Claude Code. Checked on Copilot CLI 1.0.129 |
 
-It is a guard rail, not a sandbox. `foreman` checks which files changed and runs the issue's own test before it merges.
+It is a guard rail, not a sandbox. `foreman` checks which files changed and runs the tests when it merges.
+
+## Tests
+
+A sub-issue's test is under `## Test`. The parent's full test, under `## Full tests`, runs after each merge, and a failing run undoes the merge.
+
+| Sub-issue | What happens |
+| --- | --- |
+| `## Test` is the full test | `merge` runs it once, after merging |
+| `## Test` is another command | `merge` runs it on the issue's branch, then the full test |
+| Has `## Quick test` | The worker uses that narrow command while working, and runs `## Test` before it finishes |
+
+`work-breakdown` writes `## Quick test` when your tests can be filtered.
 
 ## Outcomes
 
@@ -74,7 +86,7 @@ The skill runs these; you rarely need them. They are subcommands of `scripts/for
 
 Inside Herdr, a live pane for this repository and tab opens by itself when a worker starts (`dispatch`, `resolve`, `review`), adding the parent to it; `status <parent> --pane` opens or updates it too. A parent drops off when its pull request is merged, and the pane closes when none are left. Outside Herdr, `--pane` does nothing.
 
-Run state and worker logs are in `~/.cache/foreman/`. In your repository it adds `.worktrees/` and `.foreman-test.sh` to `.git/info/exclude`.
+Run state and worker logs are in `~/.cache/foreman/`. In your repository it adds `.worktrees/`, `.foreman-test.sh` and `.foreman-quick-test.sh` to `.git/info/exclude`.
 
 Token counts include what a worker re-reads on every turn, so they are far higher than the text it wrote.
 

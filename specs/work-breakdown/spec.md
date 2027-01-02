@@ -12,6 +12,7 @@ Sub-issues so clear that a cheap agent builds each one without asking. The occas
 - Questions come first; nothing is created before the user approves the plan table.
 - Each sub-issue carries tier, sensitivity with a reason, complexity of the logic with a reason, agent, files, test and blockers, under fixed headings the `foreman` command reads. Complexity is about careful review of logic, not diff size; `foreman` uses it with the diff size to pick the reviewer. Routing is in the body, not in labels: one place. Labels only mark parents and show a sub-issue's state.
 - Each sub-issue also carries a numbered `## Tasks` list, each task something the worker can finish and commit, so a worker can be replaced mid-way ([#70](https://github.com/blackcat-coffee/blackskills/issues/70)).
+- Where the tests can be filtered, a sub-issue also gets `## Quick test`, so a worker does not run a slow full suite on every try ([#100](https://github.com/blackcat-coffee/blackskills/issues/100)).
 - Sensitive means secrets, credentials and personal data; code is not.
 - Open parents (label `work-breakdown`) are compared with the request; overlap becomes "blocked by".
 - Above about 15 sub-issues it proposes several parents (guess).

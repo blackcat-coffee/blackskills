@@ -1330,6 +1330,47 @@ class ReportedFaultTest(ForemanTest):
         self.assertEqual(subprocess.run(["./.foreman-test.sh"], cwd=script.parent).returncode, 0)
 
 
+class RepeatedTestTest(ForemanTest):
+    """Issue #100: the same tests ran twice when merging a sub-issue."""
+
+    COUNT = "echo run >> ../runs.txt"
+
+    def finish(self, test, *sections):
+        self.plan_issues(body("good", 2).replace("`test -f file2.txt`", "".join([f"`{test}`", *sections])))
+        self.run_worker()
+
+    def runs(self):
+        path = self.repo / ".worktrees/runs.txt"
+        return len(path.read_text().split()) if path.exists() else 0
+
+    def test_merge_runs_a_test_that_is_the_full_test_once(self):
+        self.finish(self.COUNT)
+        self.foreman("merge", 1, 2, "--full-test", self.COUNT)
+        self.assertEqual(self.runs(), 1)
+
+    def test_check_still_runs_the_issue_test(self):
+        self.finish(self.COUNT)
+        self.foreman("check", 1, 2)
+        self.assertEqual(self.runs(), 1)
+
+    def test_merge_still_runs_a_test_the_full_test_may_not_cover(self):
+        self.finish("false")
+        before = self.git("rev-parse", "feat/1-make-files")
+        self.assertIn("test failed: false", self.foreman("merge", 1, 2, "--full-test", "true", code=6))
+        self.assertEqual(self.git("rev-parse", "feat/1-make-files"), before)
+
+    def test_a_quick_test_is_a_second_command_of_the_worker(self):
+        self.finish("test -f file2.txt", "\n\n## Quick test\n`echo quick >> ../runs.txt`")
+        job = json.loads(self.job_files()[0].read_text())
+        self.assertEqual(job["tests"], ["./.foreman-test.sh", "./.foreman-quick-test.sh"])
+        self.assertIn("./.foreman-quick-test.sh", job["prompt"])
+        worktree = self.repo / ".worktrees/issue-2"
+        self.assertEqual(subprocess.run(["./.foreman-quick-test.sh"], cwd=worktree).returncode, 0)
+        self.assertNotIn("foreman-quick-test", self.git("status", "--porcelain", cwd=worktree))
+        self.foreman("merge", 1, 2)
+        self.assertEqual(self.runs(), 1)
+
+
 class HandoffTest(ForemanTest):
     def test_hands_off_a_large_context_worker_and_continues(self):
         self.configure(extra="handoff_tokens = 100\nmax_handoffs = 2\n")

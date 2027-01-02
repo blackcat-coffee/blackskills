@@ -152,6 +152,7 @@ def parse_issue(data):
         "agent": worker.get("agent", ""),
         "files": files,
         "test": command_in(parts.get("test", "")),
+        "quick_test": command_in(parts.get("quick test", "")),
         "blocked_by": numbers_in(parts.get("blocked by", "")),
         "full_test": command_in(parts.get("full tests", "")),
         "tasks": tasks_in(parts.get("tasks", "")),
